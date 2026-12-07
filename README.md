@@ -15,7 +15,7 @@ npm run dev
 
 ## GitHub에 올리기
 
-비공개 저장소를 만든 뒤 이 ZIP의 **폴더 안 파일**을 저장소 루트에 올리세요. `node_modules`와 `dist`는 올리지 않습니다. 이미지 `public/hero-reading.png`는 꼭 포함하세요.
+현재 `soysoyso/e-academy`는 공개 저장소입니다. 이 소스와 이미지가 공개되는 범위를 확인하고, 필요하면 GitHub 저장소 설정에서 비공개로 전환하세요. `node_modules`와 `dist`는 올리지 않습니다. 이미지 `public/hero-reading.png`는 꼭 포함하세요.
 
 ## Cloudflare Pages 연결
 
