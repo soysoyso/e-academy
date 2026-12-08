@@ -17,6 +17,13 @@ const actorFrom=async(request,env)=>{
     return typeof payload.email==='string'?payload.email:null;
   }catch{return null}
 };
+const roleFor=(email,env)=>{
+  try{
+    const roles=JSON.parse(env.ADMIN_ROLES||'{}');
+    const role=roles[email.toLowerCase()];
+    return ['owner','intake','editor'].includes(role)?role:null;
+  }catch{return null}
+};
 const sameOrigin=request=>{const origin=request.headers.get('origin');return origin===new URL(request.url).origin};
 async function audit(db,actor,action,target,before,after){await db.prepare('INSERT INTO audit_log(actor,action,target,before_json,after_json) VALUES(?,?,?,?,?)').bind(actor,action,target,JSON.stringify(before),JSON.stringify(after)).run()}
 async function sendIntakeNotice(env,id,type){
@@ -36,8 +43,8 @@ export default {async fetch(request,env,ctx){
   const url=new URL(request.url),path=url.pathname;
   if(path.startsWith('/api/')&&!env.DB)return bad('새 버전의 DB가 연결되지 않았습니다.',503);
   const admin=path==='/admin'||path.startsWith('/admin/')||path.startsWith('/api/admin/');
-  let actor=null;
-  if(admin){actor=await actorFrom(request,env);if(!actor)return bad('관리자 접근 권한이 없습니다.',403)}
+  let actor=null,role=null;
+  if(admin){actor=await actorFrom(request,env);role=actor&&roleFor(actor,env);if(!role)return bad('관리자 접근 권한이 없습니다.',403)}
   if(path==='/admin'||path==='/admin/')return env.ASSETS.fetch(new Request(new URL('/index.html',url),request));
   if(path.startsWith('/media/')&&request.method==='GET'){
     if(!env.MEDIA)return bad('이미지 저장소가 준비되지 않았습니다.',503);
@@ -51,6 +58,10 @@ export default {async fetch(request,env,ctx){
   if(request.method!=='GET'&&!sameOrigin(request))return bad('허용되지 않은 요청입니다.',403);
   try{
     const db=env.DB;
+    if(admin&&path.startsWith('/api/admin/')&&path!=='/api/admin/overview'){
+      const contentTask=path==='/api/admin/content'||path==='/api/admin/assets';
+      if(role!=='owner'&&(contentTask?role!=='editor':role!=='intake'))return bad('해당 업무 권한이 없습니다.',403);
+    }
     if(path==='/api/admin/assets'&&request.method==='PUT'){
       if(!env.MEDIA)return bad('이미지 저장소가 준비되지 않았습니다.',503);
       const type=request.headers.get('content-type');
@@ -109,14 +120,48 @@ export default {async fetch(request,env,ctx){
     if(!admin)return bad('경로를 찾을 수 없습니다.',404);
     if(path==='/api/admin/overview'&&request.method==='GET'){
       const [apps,slots,content,alerts,auditRows,changes]=await Promise.all([
-        db.prepare('SELECT id,type,name,phone,grade,slot_id,note,marketing,status,assignee,version,created_at FROM applications ORDER BY created_at DESC LIMIT 300').all(),
-        db.prepare("SELECT s.*,(SELECT count(*) FROM applications a WHERE a.slot_id=s.id AND a.status!='취소') AS booked FROM slots s ORDER BY starts_at DESC LIMIT 200").all(),
-        db.prepare('SELECT * FROM content ORDER BY updated_at DESC LIMIT 200').all(),
-        db.prepare('SELECT id,application_id,status,attempts,error,created_at FROM notification_jobs ORDER BY id DESC LIMIT 200').all(),
-        db.prepare('SELECT id,actor,action,target,created_at FROM audit_log ORDER BY id DESC LIMIT 100').all(),
-        db.prepare("SELECT c.*,a.name,a.type,a.slot_id,a.status AS application_status FROM change_requests c JOIN applications a ON a.id=c.application_id WHERE c.status='대기' ORDER BY c.created_at DESC LIMIT 100").all()
+        role==='editor'?{results:[]}:db.prepare('SELECT id,type,name,phone,grade,slot_id,note,marketing,status,assignee,version,created_at FROM applications ORDER BY created_at DESC LIMIT 300').all(),
+        role==='editor'?{results:[]}:db.prepare("SELECT s.*,(SELECT count(*) FROM applications a WHERE a.slot_id=s.id AND a.status!='취소') AS booked FROM slots s ORDER BY starts_at DESC LIMIT 200").all(),
+        role==='intake'?{results:[]}:db.prepare('SELECT * FROM content ORDER BY updated_at DESC LIMIT 200').all(),
+        role==='editor'?{results:[]}:db.prepare('SELECT id,application_id,status,attempts,error,created_at FROM notification_jobs ORDER BY id DESC LIMIT 200').all(),
+        role==='owner'?db.prepare('SELECT id,actor,action,target,created_at FROM audit_log ORDER BY id DESC LIMIT 100').all():{results:[]},
+        role==='editor'?{results:[]}:db.prepare("SELECT c.*,a.name,a.type,a.slot_id,a.status AS application_status FROM change_requests c JOIN applications a ON a.id=c.application_id WHERE c.status='대기' ORDER BY c.created_at DESC LIMIT 100").all()
       ]);
-      return json({applications:apps.results,slots:slots.results,content:content.results,alerts:alerts.results,audit:auditRows.results,changes:changes.results});
+      return json({role,applications:apps.results,slots:slots.results,content:content.results,alerts:alerts.results,audit:auditRows.results,changes:changes.results});
+    }
+    if(path==='/api/admin/applications'&&request.method==='GET'){
+      if(role==='editor')return bad('해당 업무 권한이 없습니다.',403);
+      const query=url.searchParams.get('q')?.trim().slice(0,80)||'';
+      const type=url.searchParams.get('type')||'전체',status=url.searchParams.get('status')||'전체',assignment=url.searchParams.get('assignment')||'전체';
+      if(!['전체',...types].includes(type)||!['전체',...Object.keys(transitions)].includes(status)||!['전체','미배정','배정'].includes(assignment))return bad('검색 조건을 확인해 주세요.');
+      const page=Math.max(1,Math.min(10000,Number.parseInt(url.searchParams.get('page')||'1',10)||1)),params=[],parts=[];
+      if(type!=='전체'){parts.push('type=?');params.push(type)}
+      if(status!=='전체'){parts.push('status=?');params.push(status)}
+      if(assignment!=='전체')parts.push(assignment==='미배정'?"assignee=''":"assignee!=''");
+      if(query){parts.push('(id LIKE ? OR name LIKE ? OR phone LIKE ? OR assignee LIKE ?)');params.push(...Array(4).fill('%'+query+'%'))}
+      const where=parts.length?' WHERE '+parts.join(' AND '):'';
+      const [count,rows]=await Promise.all([
+        db.prepare('SELECT count(*) AS total FROM applications'+where).bind(...params).first(),
+        db.prepare('SELECT id,type,name,phone,grade,slot_id,note,marketing,status,assignee,version,created_at FROM applications'+where+' ORDER BY created_at DESC,id DESC LIMIT 50 OFFSET ?').bind(...params,(page-1)*50).all()
+      ]);
+      return json({applications:rows.results,total:count.total,page,pageSize:50});
+    }
+    if(/^\/api\/admin\/alerts\/\d+\/retry$/.test(path)&&request.method==='PUT'){
+      if(!env.EMAIL||!env.EMAIL_FROM||!env.EMAIL_TO||!ctx?.waitUntil)return bad('이메일 발송 설정을 확인해 주세요.',503);
+      const jobId=Number(path.split('/')[4]);
+      const job=await db.prepare('SELECT n.id,n.application_id,n.status,n.attempts,a.type FROM notification_jobs n JOIN applications a ON a.id=n.application_id WHERE n.id=?').bind(jobId).first();
+      if(!job)return bad('알림 작업을 찾을 수 없습니다.',404);
+      if(job.status!=='실패'||job.attempts>=3)return bad('실패한 알림만 총 3회까지 재시도할 수 있습니다.',409);
+      const result=await db.prepare("UPDATE notification_jobs SET status='대기',error=NULL WHERE id=? AND status='실패' AND attempts<3").bind(jobId).run();
+      if(result.meta.changes!==1)return bad('다른 관리자가 먼저 처리했습니다.',409);
+      await audit(db,actor,'알림 재시도',job.application_id,{status:job.status,attempts:job.attempts},{status:'대기'});
+      ctx.waitUntil(sendIntakeNotice(env,job.application_id,job.type));
+      return json({ok:true,status:'대기'},202);
+    }
+    if(path.startsWith('/api/admin/applications/')&&request.method==='GET'){
+      const id=decodeURIComponent(path.split('/').at(-1));
+      const row=await db.prepare('SELECT id,type,name,phone,grade,slot_id,note,marketing,status,assignee,version,created_at FROM applications WHERE id=?').bind(id).first();
+      return row?json({application:row}):bad('신청을 찾을 수 없습니다.',404);
     }
     if(path.startsWith('/api/admin/change-requests/')&&request.method==='PUT'){
       const id=decodeURIComponent(path.split('/').at(-1)),input=await body(request);
