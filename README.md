@@ -35,11 +35,11 @@ Cloudflare CLI 인증은 아직 연결되지 않았습니다. 실제 URL은 배�
 
 ### 격리된 테스트 배포
 
-`npm run deploy:stage`는 `next/admin-d1-isolated` 브랜치에서만 실행됩니다. 지정한 Cloudflare 계정·새 D1·두 Worker 이름을 검사하고, 테스트 KV namespace를 직접 생성·확인하고 두 Worker에만 임시 바인딩합니다. 테스트·빌드 후 새 D1 스키마를 적용하고 관리자 비밀 설정과 함께 어드민, 클라이언트 순서로 배포합니다. 임시 설정 파일은 종료 시 삭제합니다. 실행 환경에 `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `ADMIN_LOGIN_EMAIL`, `ADMIN_PASSWORD_HASH`, `ADMIN_SESSION_SECRET`를 **비밀 환경 변수**로 제공해야 하며 저장소나 채팅에 값을 적지 마세요. 현재 이 실행 환경에는 Cloudflare 인증이 없으므로 배포를 실행할 수 없습니다.
+`npm run deploy:stage`는 `next/admin-d1-isolated` 브랜치에서만 실행됩니다. 지정한 Cloudflare 계정·새 D1·두 Worker 이름을 검사하고, 테스트 KV namespace를 직접 생성·확인하고 두 Worker에만 임시 바인딩합니다. 테스트·빌드 후 새 D1 스키마를 적용하고 관리자 비밀 설정과 함께 어드민, 클라이언트 순서로 배포합니다. 임시 설정 파일은 종료 시 삭제합니다. 실행 환경에 `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `ADMIN_LOGIN_EMAIL`, `ADMIN_PASSWORD`(16자 이상)를 **비밀 환경 변수**로 제공해야 하며 저장소나 채팅에 값을 적지 마세요. 현재 이 실행 환경에는 Cloudflare 인증이 없으므로 배포를 실행할 수 없습니다.
 
-GitHub Actions를 사용할 경우 저장소의 Actions secret `STAGE_CLOUDFLARE_API_TOKEN`, `STAGE_ADMIN_LOGIN_EMAIL`, `STAGE_ADMIN_PASSWORD_HASH`, `STAGE_ADMIN_SESSION_SECRET`와 Actions variable `STAGE_CLOUDFLARE_ACCOUNT_ID`를 계정 소유자가 직접 등록합니다. `STAGE_DEPLOY_ENABLED` variable을 `true`로 설정한 뒤 이 브랜치에 새 커밋이 올라갈 때만 실행됩니다. 연결 전에는 작업이 건너뛰어집니다. Cloudflare 토큰은 이 계정에만 범위를 제한하고 새 Worker 생성·새 D1 스키마 적용·테스트 KV namespace 생성에 필요한 권한만 부여하세요. 생성 후에는 더 좁은 권한으로 교체하는 것이 좋습니다. 비밀값은 채팅이나 PR에 남기지 마세요.
+GitHub Actions를 사용할 경우 저장소의 Actions secret `STAGE_CLOUDFLARE_API_TOKEN`, `STAGE_ADMIN_LOGIN_EMAIL`, `STAGE_ADMIN_PASSWORD`와 Actions variable `STAGE_CLOUDFLARE_ACCOUNT_ID`를 계정 소유자가 직접 등록합니다. `STAGE_DEPLOY_ENABLED` variable을 `true`로 설정한 뒤 이 브랜치에 새 커밋이 올라갈 때만 실행됩니다. 연결 전에는 작업이 건너뛰어집니다. Cloudflare 토큰은 이 계정에만 범위를 제한하고 새 Worker 생성·새 D1 스키마 적용·테스트 KV namespace 생성에 필요한 권한만 부여하세요. 생성 후에는 더 좁은 권한으로 교체하는 것이 좋습니다. 비밀값은 채팅이나 PR에 남기지 마세요.
 
-관리자 계정 값은 신뢰할 수 있는 **본인 터미널**에서 `npm run credentials:stage`로 만들 수 있습니다. 출력되는 이메일·비밀번호는 로그인용이며, 해시와 세션 키는 각각 GitHub Actions secret에 등록합니다. 비밀번호 원문은 Actions secret으로도 등록하지 않고 별도로 안전하게 보관합니다. 이 명령을 채팅이나 공개 CI 로그에서 실행하지 마세요.
+관리자 로그인 이메일과 16자 이상의 비밀번호를 GitHub Actions secret으로 등록하면 배포 시 해시와 세션 서명키를 생성해 Cloudflare 어드민 Worker의 비밀 설정에만 저장합니다. 비밀번호는 채팅이나 PR에 남기지 마세요. 로컬 터미널에서 해시를 직접 만들고 싶다면 `npm run credentials:stage`를 사용할 수 있습니다.
 
 ### 사용자 검토 범위
 
