@@ -148,6 +148,7 @@ export default {async fetch(request,env,ctx){
       const prev=await db.prepare('SELECT * FROM applications WHERE id=?').bind(id).first();if(!prev)return bad('신청을 찾을 수 없습니다.',404);
       const next=input.status||prev.status,assignee=String(input.assignee??prev.assignee).slice(0,80);
       if(next!==prev.status&&!transitions[prev.status]?.includes(next))return bad('허용되지 않는 상태 변경입니다.',409);
+      if(next!==prev.status&&await db.prepare("SELECT 1 FROM change_requests WHERE application_id=? AND status='대기'").bind(id).first())return bad('변경·취소 요청을 먼저 처리해 주세요.',409);
       if(!Number.isInteger(input.version)||input.version!==prev.version)return bad('다른 관리자가 먼저 수정했습니다. 목록을 새로고침해 주세요.',409);
       const result=await db.prepare('UPDATE applications SET status=?,assignee=?,version=version+1,updated_at=datetime(\'now\') WHERE id=? AND version=?').bind(next,assignee,id,prev.version).run();
       if(result.meta.changes!==1)return bad('다른 관리자가 먼저 수정했습니다.',409);

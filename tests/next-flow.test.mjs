@@ -82,6 +82,7 @@ test('별도 D1에서 접수·어드민 처리·게시가 연결되고 인증 �
   assert.equal(change.status,201);
   const changeId=(await change.json()).requestId;
   assert.equal((await worker.fetch(req('/api/change-requests','POST',{id:bookingId,phone:'01012340001',kind:'취소'}),env)).status,409);
+  assert.equal((await worker.fetch(req('/api/admin/applications/'+bookingId,'PUT',{status:'취소',version:0},true),env)).status,409);
   assert.equal((await worker.fetch(req('/api/admin/change-requests/'+changeId,'PUT',{action:'approve',targetSlotId:alternateId},true),env)).status,200);
   assert.equal((await (await worker.fetch(req('/api/lookup','POST',{id:bookingId,phone:'01012340001'}),env)).json()).application.slot_id,alternateId);
   assert.equal((await worker.fetch(req('/api/admin/change-requests/'+changeId,'PUT',{action:'approve',targetSlotId:alternateId},true),env)).status,404);
