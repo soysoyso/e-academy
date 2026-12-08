@@ -30,8 +30,16 @@ CREATE TABLE IF NOT EXISTS notification_jobs (
   status TEXT NOT NULL DEFAULT '대기', attempts INTEGER NOT NULL DEFAULT 0,
   error TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+CREATE TABLE IF NOT EXISTS change_requests (
+  id TEXT PRIMARY KEY, application_id TEXT NOT NULL REFERENCES applications(id),
+  kind TEXT NOT NULL CHECK(kind IN ('변경','취소')),
+  status TEXT NOT NULL DEFAULT '대기' CHECK(status IN ('대기','승인','반려')),
+  target_slot_id TEXT, reason TEXT NOT NULL DEFAULT '', actor TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')), processed_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_change_requests_pending ON change_requests(status,created_at DESC);
 INSERT OR IGNORE INTO content(id,kind,title,draft,published_title,published,status,published_at)
-VALUES('notice-admission','notice','PANGRAMON 입학 절차 안내',
+VALUES('notice-admission','info','PANGRAMON 입학 절차 안내',
  '상담부터 반 배정까지의 순서를 살펴보세요.','PANGRAMON 입학 절차 안내',
  '상담부터 반 배정까지의 순서를 살펴보세요.',
  '게시중',datetime('now'));

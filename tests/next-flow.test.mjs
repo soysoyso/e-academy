@@ -21,6 +21,15 @@ test('별도 D1에서 접수·어드민 처리·게시가 연결되고 인증 �
  const req=(path,method='GET',payload,auth=false)=>new Request(origin+path,{method,headers:{...(payload?{'content-type':'application/json',origin}:{}),...(auth?{'cf-access-jwt-assertion':token}:{})},body:payload?JSON.stringify(payload):undefined});
  try{
   assert.equal((await worker.fetch(req('/api/admin/overview'),env)).status,403);
+  const media=new Map();env.MEDIA={put:async(key,bytes,options)=>media.set(key,{bytes,options}),get:async key=>{const item=media.get(key);return item&&{body:item.bytes,httpMetadata:item.options.httpMetadata}}};
+  const png=new Uint8Array([137,80,78,71,13,10,26,10,0,0,0,0,0,0,0,0,1]);
+  assert.equal((await worker.fetch(new Request(origin+'/api/admin/assets',{method:'PUT',headers:{origin,'content-type':'image/png'},body:png}),env)).status,403);
+  const imageResponse=await worker.fetch(new Request(origin+'/api/admin/assets',{method:'PUT',headers:{origin,'content-type':'image/png','cf-access-jwt-assertion':token},body:png}),env);
+  assert.equal(imageResponse.status,201);
+  const imageUrl=(await imageResponse.json()).url;
+  assert.equal((await worker.fetch(req('/api/admin/content','POST',{id:'hero-photo',kind:'image',title:'대표 사진',draft:imageUrl,action:'publish'},true),env)).status,200);
+  assert.equal((await (await worker.fetch(req('/api/public'),env)).json()).content.find(x=>x.id==='hero-photo').published,imageUrl);
+  assert.equal((await worker.fetch(req(imageUrl),env)).headers.get('content-type'),'image/png');
   const created=await worker.fetch(req('/api/applications','POST',{type:'상담',name:'테스트',phone:'010-1234-5678',grade:'3학년',consent:true,website:''}),env);
   assert.equal(created.status,201);
   const id=(await created.json()).id;
@@ -28,6 +37,18 @@ test('별도 D1에서 접수·어드민 처리·게시가 연결되고 인증 �
   const overview=await (await worker.fetch(req('/api/admin/overview','GET',null,true),env)).json();
   assert.equal(overview.applications[0].id,id);
   assert.equal(overview.alerts[0].status,'대기');
+  let outgoing=null,delivery=null;
+  env.EMAIL_FROM='notice@example.test';
+  env.EMAIL_TO='manager@example.test';
+  env.EMAIL_BCC='academy@example.test';
+  env.EMAIL={send:async message=>{outgoing=message;return {messageId:'test-1'}}};
+  const notified=await worker.fetch(req('/api/applications','POST',{type:'상담',name:'추가 신청',phone:'010-1234-5679',grade:'2학년',consent:true}),env,{waitUntil:promise=>{delivery=promise}});
+  assert.equal(notified.status,201);
+  await delivery;
+  assert.equal(outgoing.to,'manager@example.test');
+  assert.equal(outgoing.bcc,'academy@example.test');
+  assert.equal(outgoing.text.includes('01012345679'),false);
+  assert.equal((await (await worker.fetch(req('/api/admin/overview','GET',null,true),env)).json()).alerts[0].status,'성공');
   const update=await worker.fetch(req('/api/admin/applications/'+id,'PUT',{status:'확인중',assignee:'원장',version:0},true),env);
   assert.equal(update.status,200);
   assert.equal((await worker.fetch(req('/api/admin/applications/'+id,'PUT',{status:'완료',version:0},true),env)).status,409);
@@ -49,9 +70,20 @@ test('별도 D1에서 접수·어드민 처리·게시가 연결되고 인증 �
   assert.equal(slotResponse.status,201);
   const slotId=(await slotResponse.json()).id;
   assert.equal((await (await worker.fetch(req('/api/public'),env)).json()).slots.length,1);
-  assert.equal((await worker.fetch(req('/api/applications','POST',{type:'레벨테스트',name:'첫 신청',phone:'010-1234-0001',grade:'4학년',slotId,consent:true}),env)).status,201);
+  const booking=await worker.fetch(req('/api/applications','POST',{type:'레벨테스트',name:'첫 신청',phone:'010-1234-0001',grade:'4학년',slotId,consent:true}),env);
+  assert.equal(booking.status,201);
+  const bookingId=(await booking.json()).id;
   assert.equal((await worker.fetch(req('/api/applications','POST',{type:'레벨테스트',name:'다음 신청',phone:'010-1234-0002',grade:'4학년',slotId,consent:true}),env)).status,409);
   assert.equal((await worker.fetch(req('/api/admin/slots/'+slotId,'PUT',{startsAt,capacity:1,visible:false},true),env)).status,200);
   assert.equal((await (await worker.fetch(req('/api/public'),env)).json()).slots.length,0);
+  const alternate=await worker.fetch(req('/api/admin/slots','POST',{type:'레벨테스트',startsAt:new Date(Date.now()+172800000).toISOString().slice(0,19)+'+09:00',capacity:2,visible:true},true),env);
+  const alternateId=(await alternate.json()).id;
+  const change=await worker.fetch(req('/api/change-requests','POST',{id:bookingId,phone:'01012340001',kind:'변경'}),env);
+  assert.equal(change.status,201);
+  const changeId=(await change.json()).requestId;
+  assert.equal((await worker.fetch(req('/api/change-requests','POST',{id:bookingId,phone:'01012340001',kind:'취소'}),env)).status,409);
+  assert.equal((await worker.fetch(req('/api/admin/change-requests/'+changeId,'PUT',{action:'approve',targetSlotId:alternateId},true),env)).status,200);
+  assert.equal((await (await worker.fetch(req('/api/lookup','POST',{id:bookingId,phone:'01012340001'}),env)).json()).application.slot_id,alternateId);
+  assert.equal((await worker.fetch(req('/api/admin/change-requests/'+changeId,'PUT',{action:'approve',targetSlotId:alternateId},true),env)).status,404);
  }finally{globalThis.fetch=oldFetch}
 });
