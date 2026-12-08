@@ -14,19 +14,20 @@
 
 두 Worker는 같은 **새 테스트 D1**을 사용하지만 호스트가 다릅니다. 클라이언트 Worker는 `/admin`과 관리 API를 404로 막고, 어드민 Worker는 공개 신청 API를 404로 막습니다. 브라우저 요청은 각각 자기 호스트의 API를 사용합니다. 현재 운영 주소 `https://pangramon-academy.pages.dev/`와 운영 Worker 이름은 어느 설정에도 사용하지 않습니다. 위 새 주소는 **예상 형식**이며 아직 실제 URL이 아닙니다.
 
-어드민에는 대시보드, 신청 조회/담당자/상태 처리, 변경·취소 요청 승인/반려, 테스트·설명회 회차, 홈·소개·과정·FAQ·오시는 길·소식 게시, 대표 사진 업로드, 알림 작업 조회·실패 재시도, 운영 규칙과 변경 이력이 있습니다. 이메일 설정이 없다면 알림 작업은 `대기`로 남으며 발송 성공으로 간주하지 마세요.
+어드민에는 대시보드, 신청 조회/담당자/상태 처리, 변경·취소 요청 승인/반려, 테스트·설명회 회차, 홈·소개·과정·FAQ·오시는 길·소식 게시, 대표 사진 및 교육 과정 안내 배너 이미지 업로드, 알림 작업 조회·실패 재시도, 운영 규칙과 변경 이력이 있습니다. 이메일 설정이 없다면 알림 작업은 `대기`로 남으며 발송 성공으로 간주하지 마세요.
 
 테스트 어드민은 별도 Worker의 `AUTH_MODE=password`에서만 로그인합니다. `ADMIN_LOGIN_EMAIL`, `ADMIN_PASSWORD_HASH` (`반복횟수:소금 hex:PBKDF2-SHA256 hex`), `ADMIN_SESSION_SECRET`(32자 이상)을 새 어드민 Worker의 비밀 설정으로 등록해야 합니다. 비밀번호 원문을 저장소·공개 변수에 넣지 않습니다. 세션은 Secure/HttpOnly/SameSite 쿠키로 12시간 유지되며, 동일 IP 로그인 실패 5회 이후 15분 동안 차단합니다. 현재는 총괄 관리자 한 계정이며 실운영의 다중 역할은 별도 검증이 필요합니다. 기존 Access 인증 방식은 `AUTH_MODE`를 설정하지 않은 환경의 코드 경로로 유지합니다.
 
 ## 별도 테스트 환경 준비
 
 1. **완료:** 기존 계정에 별도 D1 `pangramon-next-stage`를 생성하고 `schema.sql`의 테이블을 적용했습니다. 두 Wrangler 설정에는 이 DB의 ID만 연결돼 있습니다. 운영 DB·시트는 공유하지 않습니다.
-2. **대기:** 새 D1에 `admin_login_attempts` 테이블을 추가합니다 (`schema.sql` 재적용 가능). 기존 데이터는 그대로 유지됩니다.
-3. 새 어드민 Worker에 로그인 이메일, 비밀번호 해시, 세션 서명키를 **비밀 설정**으로 등록합니다. 관리자 로그인은 별도 Worker URL에서만 허용합니다.
-4. `npm ci`, `npm test`, `npm run build` 후 `npx wrangler deploy -c wrangler.admin.jsonc`와 `npx wrangler deploy -c wrangler.jsonc`로 **새 Worker 두 개에만** 배포합니다. `VITE_INTAKE_ENABLED` 기본값은 비활성으로 두고 개인정보 정책 확정 전에는 실제 접수를 열지 않습니다.
-5. 새 어드민 로그인과 콘텐츠·회차 기능을 확인하고, 운영 URL과 운영 시트에는 변화가 없는지 검증합니다.
+2. **대기:** 테스트용 KV namespace를 새로 만들고 동일한 ID를 두 Worker의 `MEDIA` 바인딩에 추가합니다. 운영 Worker나 기존 저장소를 공유하지 않습니다. 카드 요구 여부는 계정 화면에서 확인해야 합니다.
+3. **대기:** 새 D1에 `admin_login_attempts` 테이블을 추가합니다 (`schema.sql` 재적용 가능). 기존 데이터는 그대로 유지됩니다.
+4. 새 어드민 Worker에 로그인 이메일, 비밀번호 해시, 세션 서명키를 **비밀 설정**으로 등록합니다. 관리자 로그인은 별도 Worker URL에서만 허용합니다.
+5. `npm ci`, `npm test`, `npm run build` 후 `npx wrangler deploy -c wrangler.admin.jsonc`와 `npx wrangler deploy -c wrangler.jsonc`로 **새 Worker 두 개에만** 배포합니다. `VITE_INTAKE_ENABLED` 기본값은 비활성으로 두고 개인정보 정책 확정 전에는 실제 접수를 열지 않습니다.
+6. 새 어드민 로그인과 콘텐츠·회차 기능을 확인하고, 운영 URL과 운영 시트에는 변화가 없는지 검증합니다.
 
-R2와 Zero Trust 활성화는 카드 등록 없이 테스트하기 위해 보류했습니다. 사진 업로드 버튼은 비활성이고 메일 알림도 발송 설정 전에는 대기합니다. 사진/메일 기능은 이 단계의 실환경 검증 범위가 아닙니다.
+R2와 Zero Trust는 사용하지 않습니다. 새 Workers KV 저장소를 만든 뒤 두 Worker에 동일한 namespace ID를 `MEDIA` 이름으로 바인딩하면 이미지 업로드가 활성화됩니다. 두 Wrangler 설정 각각에 `"kv_namespaces": [{"binding":"MEDIA","id":"<새 KV namespace ID>"}]`를 추가해야 합니다. 현재는 ID가 없어 바인딩이 빠져 있고 업로드가 비활성입니다. JPG·PNG·WebP, 최대 5MB 파일을 저장하며 게시마다 새 키를 써서 이전 이미지를 덮어쓰지 않습니다. 기존 이미지 정리 정책은 운영 전에 확정해야 합니다. 메일 알림은 발송 설정 전에는 대기합니다.
 
 접수 알림을 실제로 보내려면 새 Cloudflare 계정의 Email Sending용 도메인과 발신 주소를 준비하고, 기존 운영 알림의 두 수신 주소를 검증합니다. 새 Worker에만 `send_email` 바인딩 이름 `EMAIL`, 발신 주소 `EMAIL_FROM`, 기존 주 수신처 `EMAIL_TO`, 추가 수신처 `EMAIL_BCC`를 설정하세요. 발송 설정이 없으면 알림은 대기로 유지됩니다. 발송 오류는 접수를 취소하지 않고 실패 상태로 남깁니다. 관리자가 원인을 확인한 뒤 **총 3회까지 수동 재시도**할 수 있습니다. 보호자 연락처와 문의 내용은 이메일 본문에 넣지 않습니다.
 

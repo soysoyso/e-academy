@@ -223,3 +223,4 @@
 @media (prefers-reduced-motion: reduce) {
   .design-b main .button { transition: none; }
 }
+.v2-callout-photo{display:block;width:100%;max-height:330px;object-fit:cover;margin:0 0 26px}

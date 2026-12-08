@@ -4,7 +4,7 @@ import {courses} from './curriculum';
 import './admin.css';
 
 const menus=[['dashboard','대시보드'],['applications','신청 관리'],['changes','변경·취소 요청'],['slots','일정 관리'],['content','콘텐츠 관리'],['alerts','알림 내역'],['settings','운영 설정'],['audit','변경 이력']];
-const contentGroups=[['홈·소개',[['home','home','홈 메인 문구'],['hero-photo','image','홈 대표 사진'],['intro','intro','학원 소개']]],['교육 과정',courses.map(c=>['course-'+c.title.toLowerCase().replace(/\s+/g,'-'),'course',c.title+' 과정'])],['FAQ·오시는 길',[['faq','faq','FAQ'],['contact','contact','오시는 길']]]];
+const contentGroups=[['홈·소개',[['home','home','홈 메인 문구'],['hero-photo','image','홈 대표 사진'],['intro','intro','학원 소개']]],['교육 과정',[...courses.map(c=>['course-'+c.title.toLowerCase().replace(/\s+/g,'-'),'course',c.title+' 과정']),['course-banner','home','과정 안내 배너 문구'],['course-banner-photo','image','과정 안내 배너 사진']]],['FAQ·오시는 길',[['faq','faq','FAQ'],['contact','contact','오시는 길']]]];
 const fmt=v=>v?new Date(v).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}):'—';
 const localInput=v=>v?new Date(v).toLocaleString('sv-SE',{timeZone:'Asia/Seoul'}).replace(' ','T').slice(0,16):'';
 const initialEditor={id:'home',kind:'home',title:'홈 메인 문구',draft:'',startsAt:'',endsAt:''};

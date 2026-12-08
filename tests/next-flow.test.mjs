@@ -34,7 +34,7 @@ test('별도 D1에서 접수·어드민 처리·게시가 연결되고 인증 �
   assert.equal((await worker.fetch(new Request(origin+'/api/admin/overview',{headers:{'cf-access-jwt-assertion':deskToken}}),env)).status,200);
   assert.equal((await worker.fetch(new Request(origin+'/api/admin/applications/anything',{method:'PUT',headers:{origin,'content-type':'application/json','cf-access-jwt-assertion':contentToken},body:'{}'}),env)).status,403);
   assert.equal((await worker.fetch(new Request(origin+'/api/admin/content',{method:'POST',headers:{origin,'content-type':'application/json','cf-access-jwt-assertion':deskToken},body:'{}'}),env)).status,403);
-  const media=new Map();env.MEDIA={put:async(key,bytes,options)=>media.set(key,{bytes,options}),get:async key=>{const item=media.get(key);return item&&{body:item.bytes,httpMetadata:item.options.httpMetadata}}};
+  const media=new Map();env.MEDIA={put:async(key,bytes,options)=>media.set(key,{bytes,options}),getWithMetadata:async key=>{const item=media.get(key);return item?{value:item.bytes,metadata:item.options.metadata}:{value:null,metadata:null}}};
   const png=new Uint8Array([137,80,78,71,13,10,26,10,0,0,0,0,0,0,0,0,1]);
   assert.equal((await worker.fetch(new Request(origin+'/api/admin/assets',{method:'PUT',headers:{origin,'content-type':'image/png'},body:png}),env)).status,401);
   const imageResponse=await worker.fetch(new Request(origin+'/api/admin/assets',{method:'PUT',headers:{origin,'content-type':'image/png','cf-access-jwt-assertion':token},body:png}),env);
@@ -42,6 +42,8 @@ test('별도 D1에서 접수·어드민 처리·게시가 연결되고 인증 �
   const imageUrl=(await imageResponse.json()).url;
   assert.equal((await worker.fetch(req('/api/admin/content','POST',{id:'hero-photo',kind:'image',title:'대표 사진',draft:imageUrl,action:'publish'},true),env)).status,200);
   assert.equal((await (await worker.fetch(req('/api/public'),env)).json()).content.find(x=>x.id==='hero-photo').published,imageUrl);
+  assert.equal((await worker.fetch(req('/api/admin/content','POST',{id:'course-banner-photo',kind:'image',title:'과정 배너 사진',draft:imageUrl,action:'publish'},true),env)).status,200);
+  assert.equal((await worker.fetch(req('/api/admin/content','POST',{id:'course-banner',kind:'home',title:'과정 배너 문구',draft:'상담 전에 확인하세요.',action:'publish'},true),env)).status,200);
   assert.equal((await worker.fetch(req(imageUrl),env)).headers.get('content-type'),'image/png');
   const created=await worker.fetch(req('/api/applications','POST',{type:'상담',name:'테스트',phone:'010-1234-5678',grade:'3학년',consent:true,website:''}),env);
   assert.equal(created.status,201);
