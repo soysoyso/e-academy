@@ -142,6 +142,7 @@ export default {async fetch(request,env,ctx){
       const input=await body(request);if(!input)return bad('입력 형식을 확인해 주세요.');
       if(input.website)return bad('요청을 처리할 수 없습니다.');
       const type=input.type,name=String(input.name||'').trim(),phone=digits(input.phone),grade=String(input.grade||'').trim(),note=String(input.note||'').trim(),slotId=String(input.slotId||'');
+      if(env.STAGE_TEST_ONLY==='true'&&(!name.startsWith('테스트')||!/^0100000\d{4}$/.test(phone)))return bad('검토용 환경입니다. 테스트로 시작하는 이름과 화면의 예시 번호를 사용해 주세요.');
       if(!types.has(type)||name.length<2||name.length>40||!/^01[016789]\d{7,8}$/.test(phone)||!grade||grade.length>30||note.length>500||input.consent!==true||(type!=='상담'&&!slotId))return bad('필수 입력과 동의 내용을 확인해 주세요.');
       const id='PA-'+new Date().toISOString().slice(2,10).replace(/-/g,'')+'-'+crypto.randomUUID().slice(0,8).toUpperCase();
       const insert=db.prepare(`INSERT INTO applications(id,type,name,phone,grade,slot_id,note,marketing)

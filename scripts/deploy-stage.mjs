@@ -12,8 +12,8 @@ if(process.env.CLOUDFLARE_ACCOUNT_ID!=='647c16c8abe3e426cd9b58dd89d965e6'){conso
 if(!/^[a-f0-9]{32}$/i.test(process.env.STAGE_KV_NAMESPACE_ID)){console.error('새 KV namespace ID 형식이 맞지 않습니다.');process.exit(1)}
 if(process.env.ADMIN_SESSION_SECRET.length<32||!/^\d{6,7}:[a-f0-9]{32,}:[a-f0-9]{64}$/i.test(process.env.ADMIN_PASSWORD_HASH)){console.error('관리자 비밀 설정 형식이 맞지 않습니다.');process.exit(1)}
 const suffix=randomUUID(),files=[];
-const run=(command,args)=>{
-  const child=spawnSync(command,args,{cwd:root,stdio:'inherit',env:process.env});
+const run=(command,args,extraEnv={})=>{
+  const child=spawnSync(command,args,{cwd:root,stdio:'inherit',env:{...process.env,...extraEnv}});
   if(child.status!==0)throw Error(`${command} 실행 실패 (${child.status??'signal'})`);
 };
 try{
@@ -31,7 +31,7 @@ try{
   }
   const secrets=resolve(root,`.stage-deploy-secrets-${suffix}.json`);
   await writeFile(secrets,JSON.stringify(Object.fromEntries(['ADMIN_LOGIN_EMAIL','ADMIN_PASSWORD_HASH','ADMIN_SESSION_SECRET'].map(key=>[key,process.env[key]]))),{mode:0o600});files.push(secrets);
-  run('npm',['ci']);run('npm',['test']);run('npm',['run','build']);
+  run('npm',['ci']);run('npm',['test']);run('npm',['run','build'],{VITE_INTAKE_ENABLED:'true',VITE_STAGE_DEMO:'true'});
   run('npx',['wrangler','d1','execute','pangramon-next-stage','--remote','--file=./schema.sql','--yes','--config',configs.admin]);
   run('npx',['wrangler','deploy','--config',configs.admin,'--secrets-file',secrets]);
   run('npx',['wrangler','deploy','--config',configs.client]);
