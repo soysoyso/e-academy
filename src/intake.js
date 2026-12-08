@@ -3,7 +3,7 @@ const env = import.meta.env;
 export const intake = {
   apiUrl: env.VITE_INTAKE_API_URL || '',
   operator: env.VITE_OPERATOR_NAME || '',
-  contact: env.VITE_CONTACT_PHONE || '',
+  contact: '054-444-8271',
   retention: env.VITE_RETENTION_PERIOD || '',
 };
 
