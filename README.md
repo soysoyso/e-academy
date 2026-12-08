@@ -21,13 +21,13 @@
 ## 별도 테스트 환경 준비
 
 1. **완료:** 기존 계정에 별도 D1 `pangramon-next-stage`를 생성하고 `schema.sql`의 테이블을 적용했습니다. 두 Wrangler 설정에는 이 DB의 ID만 연결돼 있습니다. 운영 DB·시트는 공유하지 않습니다.
-2. **대기:** 테스트용 KV namespace를 새로 만들고 동일한 ID를 두 Worker의 `MEDIA` 바인딩에 추가합니다. 운영 Worker나 기존 저장소를 공유하지 않습니다. 카드 요구 여부는 계정 화면에서 확인해야 합니다.
+2. **자동:** 배포 스크립트가 테스트용 KV namespace `pangramon-next-stage-media`를 조회하고 없으면 직접 만듭니다. 같은 ID를 두 Worker의 `MEDIA` 바인딩에 적용합니다. 운영 Worker나 기존 저장소를 공유하지 않습니다. 계정에서 KV 활성화나 결제 설정을 요구하면 실행이 중단됩니다.
 3. **대기:** 새 D1에 `admin_login_attempts` 테이블을 추가합니다 (`schema.sql` 재적용 가능). 기존 데이터는 그대로 유지됩니다.
 4. 새 어드민 Worker에 로그인 이메일, 비밀번호 해시, 세션 서명키를 **비밀 설정**으로 등록합니다. 관리자 로그인은 별도 Worker URL에서만 허용합니다.
 5. `npm ci`, `npm test`, `npm run build` 후 `npx wrangler deploy -c wrangler.admin.jsonc`와 `npx wrangler deploy -c wrangler.jsonc`로 **새 Worker 두 개에만** 배포합니다. 검토용 빌드는 `VITE_INTAKE_ENABLED=true`, `VITE_STAGE_DEMO=true`로 만들고 새 클라이언트 Worker는 `INTAKE_ENABLED=true`, `STAGE_TEST_ONLY=true`로 배포합니다. 이름이 `테스트`로 시작하고 `0100000XXXX` 형식의 가상 번호인 접수만 새 D1에 저장합니다.
 6. 새 어드민 로그인과 콘텐츠·회차 기능을 확인하고, 운영 URL과 운영 시트에는 변화가 없는지 검증합니다.
 
-R2와 Zero Trust는 사용하지 않습니다. 새 Workers KV 저장소를 만든 뒤 두 Worker에 동일한 namespace ID를 `MEDIA` 이름으로 바인딩하면 이미지 업로드가 활성화됩니다. 두 Wrangler 설정 각각에 `"kv_namespaces": [{"binding":"MEDIA","id":"<새 KV namespace ID>"}]`를 추가해야 합니다. 현재는 ID가 없어 바인딩이 빠져 있고 업로드가 비활성입니다. JPG·PNG·WebP, 최대 5MB 파일을 저장하며 게시마다 새 키를 써서 이전 이미지를 덮어쓰지 않습니다. 기존 이미지 정리 정책은 운영 전에 확정해야 합니다. 메일 알림은 발송 설정 전에는 대기합니다.
+R2와 Zero Trust는 사용하지 않습니다. 배포 스크립트가 새 Workers KV 저장소를 생성·확인하고 두 Worker에 동일한 namespace ID를 `MEDIA` 이름으로 바인딩하면 이미지 업로드가 활성화됩니다. 배포 전 로컬 설정에는 바인딩이 없어 업로드가 비활성입니다. JPG·PNG·WebP, 최대 5MB 파일을 저장하며 게시마다 새 키를 써서 이전 이미지를 덮어쓰지 않습니다. 기존 이미지 정리 정책은 운영 전에 확정해야 합니다. 메일 알림은 발송 설정 전에는 대기합니다.
 
 접수 알림을 실제로 보내려면 새 Cloudflare 계정의 Email Sending용 도메인과 발신 주소를 준비하고, 기존 운영 알림의 두 수신 주소를 검증합니다. 새 Worker에만 `send_email` 바인딩 이름 `EMAIL`, 발신 주소 `EMAIL_FROM`, 기존 주 수신처 `EMAIL_TO`, 추가 수신처 `EMAIL_BCC`를 설정하세요. 발송 설정이 없으면 알림은 대기로 유지됩니다. 발송 오류는 접수를 취소하지 않고 실패 상태로 남깁니다. 관리자가 원인을 확인한 뒤 **총 3회까지 수동 재시도**할 수 있습니다. 보호자 연락처와 문의 내용은 이메일 본문에 넣지 않습니다.
 
@@ -35,9 +35,9 @@ Cloudflare CLI 인증은 아직 연결되지 않았습니다. 실제 URL은 배�
 
 ### 격리된 테스트 배포
 
-`npm run deploy:stage`는 `next/admin-d1-isolated` 브랜치에서만 실행됩니다. 지정한 Cloudflare 계정·새 D1·두 Worker 이름을 검사하고, 테스트 KV ID를 두 Worker에만 임시 바인딩합니다. 테스트·빌드 후 새 D1 스키마를 적용하고 관리자 비밀 설정과 함께 어드민, 클라이언트 순서로 배포합니다. 임시 설정 파일은 종료 시 삭제합니다. 실행 환경에 `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `STAGE_KV_NAMESPACE_ID`, `ADMIN_LOGIN_EMAIL`, `ADMIN_PASSWORD_HASH`, `ADMIN_SESSION_SECRET`를 **비밀 환경 변수**로 제공해야 하며 저장소나 채팅에 값을 적지 마세요. 현재 이 실행 환경에는 Cloudflare 인증과 KV ID가 없으므로 배포를 실행할 수 없습니다.
+`npm run deploy:stage`는 `next/admin-d1-isolated` 브랜치에서만 실행됩니다. 지정한 Cloudflare 계정·새 D1·두 Worker 이름을 검사하고, 테스트 KV namespace를 직접 생성·확인하고 두 Worker에만 임시 바인딩합니다. 테스트·빌드 후 새 D1 스키마를 적용하고 관리자 비밀 설정과 함께 어드민, 클라이언트 순서로 배포합니다. 임시 설정 파일은 종료 시 삭제합니다. 실행 환경에 `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `ADMIN_LOGIN_EMAIL`, `ADMIN_PASSWORD_HASH`, `ADMIN_SESSION_SECRET`를 **비밀 환경 변수**로 제공해야 하며 저장소나 채팅에 값을 적지 마세요. 현재 이 실행 환경에는 Cloudflare 인증이 없으므로 배포를 실행할 수 없습니다.
 
-GitHub Actions를 사용할 경우 저장소의 Actions secret `STAGE_CLOUDFLARE_API_TOKEN`, `STAGE_ADMIN_LOGIN_EMAIL`, `STAGE_ADMIN_PASSWORD_HASH`, `STAGE_ADMIN_SESSION_SECRET`와 Actions variable `STAGE_CLOUDFLARE_ACCOUNT_ID`, `STAGE_KV_NAMESPACE_ID`를 계정 소유자가 직접 등록합니다. `STAGE_DEPLOY_ENABLED` variable을 `true`로 설정한 뒤 이 브랜치에 새 커밋이 올라갈 때만 실행됩니다. 연결 전에는 작업이 건너뛰어집니다. Cloudflare 토큰은 이 계정에만 범위를 제한하고 새 Worker 생성·새 D1 스키마 적용에 필요한 권한만 부여하세요. 생성 후에는 더 좁은 권한으로 교체하는 것이 좋습니다. 비밀값은 채팅이나 PR에 남기지 마세요.
+GitHub Actions를 사용할 경우 저장소의 Actions secret `STAGE_CLOUDFLARE_API_TOKEN`, `STAGE_ADMIN_LOGIN_EMAIL`, `STAGE_ADMIN_PASSWORD_HASH`, `STAGE_ADMIN_SESSION_SECRET`와 Actions variable `STAGE_CLOUDFLARE_ACCOUNT_ID`를 계정 소유자가 직접 등록합니다. `STAGE_DEPLOY_ENABLED` variable을 `true`로 설정한 뒤 이 브랜치에 새 커밋이 올라갈 때만 실행됩니다. 연결 전에는 작업이 건너뛰어집니다. Cloudflare 토큰은 이 계정에만 범위를 제한하고 새 Worker 생성·새 D1 스키마 적용·테스트 KV namespace 생성에 필요한 권한만 부여하세요. 생성 후에는 더 좁은 권한으로 교체하는 것이 좋습니다. 비밀값은 채팅이나 PR에 남기지 마세요.
 
 관리자 계정 값은 신뢰할 수 있는 **본인 터미널**에서 `npm run credentials:stage`로 만들 수 있습니다. 출력되는 이메일·비밀번호는 로그인용이며, 해시와 세션 키는 각각 GitHub Actions secret에 등록합니다. 비밀번호 원문은 Actions secret으로도 등록하지 않고 별도로 안전하게 보관합니다. 이 명령을 채팅이나 공개 CI 로그에서 실행하지 마세요.
 
