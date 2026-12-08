@@ -22,6 +22,13 @@ test('별도 D1에서 접수·어드민 처리·게시가 연결되고 인증 �
  const contentToken=await new SignJWT({email:'content@example.test'}).setProtectedHeader({alg:'RS256',kid:'stage-key'}).setIssuer('https://unit.cloudflareaccess.com').setAudience('stage-aud').setIssuedAt().setExpirationTime('5m').sign(privateKey);
  const req=(path,method='GET',payload,auth=false)=>new Request(origin+path,{method,headers:{...(payload?{'content-type':'application/json',origin}:{}),...(auth?{'cf-access-jwt-assertion':token}:{})},body:payload?JSON.stringify(payload):undefined});
  try{
+  env.SURFACE='client';
+  assert.equal((await worker.fetch(req('/api/admin/overview','GET',null,true),env)).status,404);
+  assert.equal((await worker.fetch(req('/admin','GET',null,true),env)).status,404);
+  env.SURFACE='admin';
+  assert.equal((await worker.fetch(req('/api/public'),env)).status,404);
+  assert.equal((await worker.fetch(req('/'),env)).headers.get('location'),origin+'/admin');
+  env.SURFACE='combined';
   assert.equal((await worker.fetch(req('/api/admin/overview'),env)).status,403);
   assert.equal((await worker.fetch(new Request(origin+'/api/admin/overview',{headers:{'cf-access-jwt-assertion':contentToken}}),env)).status,200);
   assert.equal((await worker.fetch(new Request(origin+'/api/admin/overview',{headers:{'cf-access-jwt-assertion':deskToken}}),env)).status,200);

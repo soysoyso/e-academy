@@ -41,6 +41,10 @@ async function sendIntakeNotice(env,id,type){
 
 export default {async fetch(request,env,ctx){
   const url=new URL(request.url),path=url.pathname;
+  const surface=env.SURFACE||'combined';
+  if(surface==='client'&&(path==='/admin'||path.startsWith('/admin/')||path.startsWith('/api/admin/')))return bad('경로를 찾을 수 없습니다.',404);
+  if(surface==='admin'&&path==='/')return Response.redirect(new URL('/admin',url),302);
+  if(surface==='admin'&&path.startsWith('/api/')&&!path.startsWith('/api/admin/'))return bad('경로를 찾을 수 없습니다.',404);
   if(path.startsWith('/api/')&&!env.DB)return bad('새 버전의 DB가 연결되지 않았습니다.',503);
   const admin=path==='/admin'||path.startsWith('/admin/')||path.startsWith('/api/admin/');
   let actor=null,role=null;
