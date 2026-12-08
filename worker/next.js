@@ -85,6 +85,7 @@ export default {async fetch(request,env,ctx){
   if(!path.startsWith('/api/'))return env.ASSETS.fetch(request);
   if(!['GET','POST','PUT'].includes(request.method))return bad('지원하지 않는 요청입니다.',405);
   if(request.method!=='GET'&&!sameOrigin(request))return bad('허용되지 않은 요청입니다.',403);
+  if(surface==='client'&&env.INTAKE_ENABLED!=='true'&&['/api/applications','/api/lookup','/api/change-requests'].includes(path))return bad('테스트 환경의 온라인 접수가 비활성입니다.',503);
   try{
     const db=env.DB;
     if(path==='/api/admin/session'&&request.method==='GET')return json({authenticated:!!role,email:actor,role});

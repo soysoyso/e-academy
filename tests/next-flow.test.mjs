@@ -16,13 +16,16 @@ test('별도 D1에서 접수·어드민 처리·게시가 연결되고 인증 �
  const jwk=await exportJWK(publicKey);jwk.kid='stage-key';jwk.alg='RS256';
  const oldFetch=globalThis.fetch;
  globalThis.fetch=async()=>new Response(JSON.stringify({keys:[jwk]}),{headers:{'content-type':'application/json'}});
- const env={DB:db,ACCESS_TEAM_DOMAIN:'unit.cloudflareaccess.com',ACCESS_AUD:'stage-aud',ADMIN_ROLES:JSON.stringify({'staff@example.test':'owner','desk@example.test':'intake','content@example.test':'editor'}),ASSETS:{fetch:()=>new Response('SPA')}};
+ const env={DB:db,INTAKE_ENABLED:'true',ACCESS_TEAM_DOMAIN:'unit.cloudflareaccess.com',ACCESS_AUD:'stage-aud',ADMIN_ROLES:JSON.stringify({'staff@example.test':'owner','desk@example.test':'intake','content@example.test':'editor'}),ASSETS:{fetch:()=>new Response('SPA')}};
  const token=await new SignJWT({email:'staff@example.test'}).setProtectedHeader({alg:'RS256',kid:'stage-key'}).setIssuer('https://unit.cloudflareaccess.com').setAudience('stage-aud').setIssuedAt().setExpirationTime('5m').sign(privateKey);
  const deskToken=await new SignJWT({email:'desk@example.test'}).setProtectedHeader({alg:'RS256',kid:'stage-key'}).setIssuer('https://unit.cloudflareaccess.com').setAudience('stage-aud').setIssuedAt().setExpirationTime('5m').sign(privateKey);
  const contentToken=await new SignJWT({email:'content@example.test'}).setProtectedHeader({alg:'RS256',kid:'stage-key'}).setIssuer('https://unit.cloudflareaccess.com').setAudience('stage-aud').setIssuedAt().setExpirationTime('5m').sign(privateKey);
  const req=(path,method='GET',payload,auth=false)=>new Request(origin+path,{method,headers:{...(payload?{'content-type':'application/json',origin}:{}),...(auth?{'cf-access-jwt-assertion':token}:{})},body:payload?JSON.stringify(payload):undefined});
  try{
   env.SURFACE='client';
+  env.INTAKE_ENABLED='false';
+  assert.equal((await worker.fetch(req('/api/applications','POST',{type:'상담'}),env)).status,503);
+  env.INTAKE_ENABLED='true';
   assert.equal((await worker.fetch(req('/api/admin/overview','GET',null,true),env)).status,404);
   assert.equal((await worker.fetch(req('/admin','GET',null,true),env)).status,404);
   env.SURFACE='admin';
