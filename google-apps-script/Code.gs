@@ -2,6 +2,7 @@ const SHEET_ID = '1vXDTt3Ck3sB3mFJ0P4k_dpYyGrpfyRzIrGhsfahmOaU';
 const TAB_NAME = '신청 접수';
 const SHEET_GID = 1257338424;
 const NOTIFY_EMAIL = 'syk96548658@gmail.com';
+const NOTIFY_BCC = 'pangramonms@naver.com';
 
 function output_(value) {
   return ContentService.createTextOutput(JSON.stringify(value))
@@ -65,10 +66,10 @@ function doPost(e) {
       '<p style="font-size:12px;color:#666">담당자 계정으로 로그인해야 신청 정보를 볼 수 있습니다. 처리 상태는 시트에서 변경해 주세요.</p></div>';
     let notification = '발송';
     try {
-      if (MailApp.getRemainingDailyQuota() < 1) {
+      if (MailApp.getRemainingDailyQuota() < 2) {
         notification = '한도 초과';
       } else {
-        MailApp.sendEmail({ to: NOTIFY_EMAIL, subject, body: plainBody, htmlBody });
+        MailApp.sendEmail({ to: NOTIFY_EMAIL, bcc: NOTIFY_BCC, subject, body: plainBody, htmlBody });
       }
     } catch (mailError) {
       console.error('Notification email failed', mailError);
