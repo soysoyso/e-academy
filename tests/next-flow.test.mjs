@@ -29,14 +29,14 @@ test('별도 D1에서 접수·어드민 처리·게시가 연결되고 인증 �
   assert.equal((await worker.fetch(req('/api/public'),env)).status,404);
   assert.equal((await worker.fetch(req('/'),env)).headers.get('location'),origin+'/admin');
   env.SURFACE='combined';
-  assert.equal((await worker.fetch(req('/api/admin/overview'),env)).status,403);
+  assert.equal((await worker.fetch(req('/api/admin/overview'),env)).status,401);
   assert.equal((await worker.fetch(new Request(origin+'/api/admin/overview',{headers:{'cf-access-jwt-assertion':contentToken}}),env)).status,200);
   assert.equal((await worker.fetch(new Request(origin+'/api/admin/overview',{headers:{'cf-access-jwt-assertion':deskToken}}),env)).status,200);
   assert.equal((await worker.fetch(new Request(origin+'/api/admin/applications/anything',{method:'PUT',headers:{origin,'content-type':'application/json','cf-access-jwt-assertion':contentToken},body:'{}'}),env)).status,403);
   assert.equal((await worker.fetch(new Request(origin+'/api/admin/content',{method:'POST',headers:{origin,'content-type':'application/json','cf-access-jwt-assertion':deskToken},body:'{}'}),env)).status,403);
   const media=new Map();env.MEDIA={put:async(key,bytes,options)=>media.set(key,{bytes,options}),get:async key=>{const item=media.get(key);return item&&{body:item.bytes,httpMetadata:item.options.httpMetadata}}};
   const png=new Uint8Array([137,80,78,71,13,10,26,10,0,0,0,0,0,0,0,0,1]);
-  assert.equal((await worker.fetch(new Request(origin+'/api/admin/assets',{method:'PUT',headers:{origin,'content-type':'image/png'},body:png}),env)).status,403);
+  assert.equal((await worker.fetch(new Request(origin+'/api/admin/assets',{method:'PUT',headers:{origin,'content-type':'image/png'},body:png}),env)).status,401);
   const imageResponse=await worker.fetch(new Request(origin+'/api/admin/assets',{method:'PUT',headers:{origin,'content-type':'image/png','cf-access-jwt-assertion':token},body:png}),env);
   assert.equal(imageResponse.status,201);
   const imageUrl=(await imageResponse.json()).url;
@@ -121,4 +121,30 @@ test('별도 D1에서 접수·어드민 처리·게시가 연결되고 인증 �
   assert.equal((await (await worker.fetch(req('/api/lookup','POST',{id:bookingId,phone:'01012340001'}),env)).json()).application.slot_id,alternateId);
   assert.equal((await worker.fetch(req('/api/admin/change-requests/'+changeId,'PUT',{action:'approve',targetSlotId:alternateId},true),env)).status,404);
  }finally{globalThis.fetch=oldFetch}
+});
+
+test('테스트 관리자 비밀번호, 속도 제한, 세션과 로그아웃',async()=>{
+ const db=database(),origin='https://admin.example.test',password='test-only-password';
+ const salt=crypto.getRandomValues(new Uint8Array(16));
+ const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveBits']);
+ const hash=Array.from(new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',salt,iterations:120000,hash:'SHA-256'},key,256)),b=>b.toString(16).padStart(2,'0')).join('');
+ const saltHex=Array.from(salt,b=>b.toString(16).padStart(2,'0')).join('');
+ const env={DB:db,SURFACE:'admin',AUTH_MODE:'password',ADMIN_LOGIN_EMAIL:'owner@example.test',ADMIN_PASSWORD_HASH:`120000:${saltHex}:${hash}`,ADMIN_SESSION_SECRET:'a-long-test-session-secret-of-32-bytes-minimum',ASSETS:{fetch:()=>new Response('SPA')}};
+ const get=(path,cookie)=>worker.fetch(new Request(origin+path,{headers:cookie?{cookie}:{}}),env);
+ const post=(path,email,secret)=>worker.fetch(new Request(origin+path,{method:'POST',headers:{origin,'content-type':'application/json','cf-connecting-ip':'192.0.2.1'},body:JSON.stringify({email,password:secret})}),env);
+ assert.equal((await get('/api/admin/session')).status,200);
+ assert.equal((await get('/api/admin/overview')).status,401);
+ assert.equal((await post('/api/admin/login','owner@example.test','wrong')).status,401);
+ const success=await post('/api/admin/login','owner@example.test',password);
+ assert.equal(success.status,200);
+ const cookie=success.headers.get('set-cookie').split(';')[0];
+ assert.match(success.headers.get('set-cookie'),/HttpOnly; Secure; SameSite=Strict/);
+ assert.equal((await get('/api/admin/overview',cookie)).status,200);
+ assert.equal((await get('/api/admin/overview',cookie+'x')).status,401);
+ assert.equal((await worker.fetch(new Request(origin+'/api/admin/slots',{method:'POST',headers:{cookie,'content-type':'application/json'},body:'{}'}),env)).status,403);
+ const logout=await worker.fetch(new Request(origin+'/api/admin/logout',{method:'POST',headers:{origin,cookie},body:'{}'}),env);
+ assert.equal(logout.status,200);
+ assert.match(logout.headers.get('set-cookie'),/Max-Age=0/);
+ for(let i=0;i<5;i++)assert.equal((await post('/api/admin/login','owner@example.test','wrong')).status,401);
+ assert.equal((await post('/api/admin/login','owner@example.test',password)).status,429);
 });

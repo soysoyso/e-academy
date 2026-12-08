@@ -38,6 +38,9 @@ CREATE TABLE IF NOT EXISTS change_requests (
   created_at TEXT NOT NULL DEFAULT (datetime('now')), processed_at TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_change_requests_pending ON change_requests(status,created_at DESC);
+CREATE TABLE IF NOT EXISTS admin_login_attempts (
+  identifier TEXT PRIMARY KEY, count INTEGER NOT NULL, window_start INTEGER NOT NULL
+);
 INSERT OR IGNORE INTO content(id,kind,title,draft,published_title,published,status,published_at)
 VALUES('notice-admission','info','PANGRAMON 입학 절차 안내',
  '상담부터 반 배정까지의 순서를 살펴보세요.','PANGRAMON 입학 절차 안내',

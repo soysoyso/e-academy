@@ -7,29 +7,30 @@
 | 새 주소(배포 후) | 역할 |
 | --- | --- |
 | `pangramon-client-next-stage.<계정>.workers.dev/` | 기존 클라이언트 B안 기반 다음 버전 |
-| `pangramon-admin-next-stage.<계정>.workers.dev/admin` | 관리자 화면, Cloudflare Access 인증 필수 |
+| `pangramon-admin-next-stage.<계정>.workers.dev/admin` | 관리자 화면, 테스트용 비밀번호 로그인 |
 | `/api/applications` | 새 D1에 신청 저장 |
 | `/api/public` | 공개 회차와 게시 콘텐츠 |
 | `/api/admin/*` | 새 D1의 신청 처리·일정·게시·이력 |
 
-두 Worker는 같은 **새 테스트 D1·R2**를 사용하지만 호스트가 다릅니다. 클라이언트 Worker는 `/admin`과 관리 API를 404로 막고, 어드민 Worker는 공개 신청 API를 404로 막습니다. 브라우저 요청은 각각 자기 호스트의 API를 사용합니다. 현재 운영 주소 `https://pangramon-academy.pages.dev/`와 운영 Worker 이름은 어느 설정에도 사용하지 않습니다. 위 새 주소는 **예상 형식**이며 아직 실제 URL이 아닙니다.
+두 Worker는 같은 **새 테스트 D1**을 사용하지만 호스트가 다릅니다. 클라이언트 Worker는 `/admin`과 관리 API를 404로 막고, 어드민 Worker는 공개 신청 API를 404로 막습니다. 브라우저 요청은 각각 자기 호스트의 API를 사용합니다. 현재 운영 주소 `https://pangramon-academy.pages.dev/`와 운영 Worker 이름은 어느 설정에도 사용하지 않습니다. 위 새 주소는 **예상 형식**이며 아직 실제 URL이 아닙니다.
 
 어드민에는 대시보드, 신청 조회/담당자/상태 처리, 변경·취소 요청 승인/반려, 테스트·설명회 회차, 홈·소개·과정·FAQ·오시는 길·소식 게시, 대표 사진 업로드, 알림 작업 조회·실패 재시도, 운영 규칙과 변경 이력이 있습니다. 이메일 설정이 없다면 알림 작업은 `대기`로 남으며 발송 성공으로 간주하지 마세요.
 
-관리자 권한은 Access 로그인과 별도 `ADMIN_ROLES` JSON 매핑을 **모두** 통과해야 합니다. 예: `{"owner@example.com":"owner","desk@example.com":"intake","content@example.com":"editor"}`. 값이 없거나 이메일이 등록되지 않으면 어드민 접근을 거부합니다. `owner`는 모든 업무와 이력, `intake`는 신청·변경·일정·알림, `editor`는 콘텐츠·사진만 처리합니다. 콘텐츠 담당자의 관리자 응답에는 신청자 개인정보가 포함되지 않습니다. 운영자 추가·제거는 이 설정을 변경해 재배포해야 하며, 공개 `VITE_` 변수에 넣으면 안 됩니다.
+테스트 어드민은 별도 Worker의 `AUTH_MODE=password`에서만 로그인합니다. `ADMIN_LOGIN_EMAIL`, `ADMIN_PASSWORD_HASH` (`반복횟수:소금 hex:PBKDF2-SHA256 hex`), `ADMIN_SESSION_SECRET`(32자 이상)을 새 어드민 Worker의 비밀 설정으로 등록해야 합니다. 비밀번호 원문을 저장소·공개 변수에 넣지 않습니다. 세션은 Secure/HttpOnly/SameSite 쿠키로 12시간 유지되며, 동일 IP 로그인 실패 5회 이후 15분 동안 차단합니다. 현재는 총괄 관리자 한 계정이며 실운영의 다중 역할은 별도 검증이 필요합니다. 기존 Access 인증 방식은 `AUTH_MODE`를 설정하지 않은 환경의 코드 경로로 유지합니다.
 
 ## 별도 테스트 환경 준비
 
 1. **완료:** 기존 계정에 별도 D1 `pangramon-next-stage`를 생성하고 `schema.sql`의 테이블을 적용했습니다. 두 Wrangler 설정에는 이 DB의 ID만 연결돼 있습니다. 운영 DB·시트는 공유하지 않습니다.
-2. **대기:** R2를 계정에 활성화한 뒤 **새 버킷** `pangramon-next-stage-media`를 만듭니다. R2 활성화 화면은 구독 약관과 초과 사용량 과금을 안내하므로 계정 소유자가 직접 판단해야 합니다.
-3. **대기:** Cloudflare Zero Trust 무료 플랜을 활성화합니다. 화면에서 카드 등록, 서비스 약관 동의, 무료 한도 초과 과금 동의를 요구합니다. 관리자 Access 설정 전에는 어드민 배포를 완료하지 않습니다.
-4. **대기:** Access에서 **어드민 Worker 전체 호스트**를 보호하고 허용 관리자를 설정합니다. 새 어드민 Worker에 같은 Access application의 `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `ADMIN_ROLES`를 설정합니다. Worker도 JWT 서명·발급자·대상과 역할을 확인하며 설정이 비어 있으면 관리자 접근을 거부합니다.
-5. 새 Worker 빌드에 `VITE_INTAKE_ENABLED=true`, `VITE_OPERATOR_NAME`, `VITE_RETENTION_PERIOD`를 설정합니다. 운영자가 실제 개인정보 안내 문구와 보관·파기 절차를 확정하기 전에는 접수를 활성화하지 않습니다. `VITE_` 값에 비밀키를 넣지 않습니다.
-6. `npm ci`, `npm test`, `npm run build` 후 `npx wrangler deploy -c wrangler.admin.jsonc`와 `npx wrangler deploy -c wrangler.jsonc`로 **새 Worker 두 개에만** 배포합니다. 테스트 접수는 새 D1 행과 새 어드민 목록에만 나타나야 합니다. 어드민 호스트는 Access 로그인을 요구하고 클라이언트 호스트는 관리 API를 제공하지 않아야 합니다.
+2. **대기:** 새 D1에 `admin_login_attempts` 테이블을 추가합니다 (`schema.sql` 재적용 가능). 기존 데이터는 그대로 유지됩니다.
+3. 새 어드민 Worker에 로그인 이메일, 비밀번호 해시, 세션 서명키를 **비밀 설정**으로 등록합니다. 관리자 로그인은 별도 Worker URL에서만 허용합니다.
+4. `npm ci`, `npm test`, `npm run build` 후 `npx wrangler deploy -c wrangler.admin.jsonc`와 `npx wrangler deploy -c wrangler.jsonc`로 **새 Worker 두 개에만** 배포합니다. `VITE_INTAKE_ENABLED` 기본값은 비활성으로 두고 개인정보 정책 확정 전에는 실제 접수를 열지 않습니다.
+5. 새 어드민 로그인과 콘텐츠·회차 기능을 확인하고, 운영 URL과 운영 시트에는 변화가 없는지 검증합니다.
+
+R2와 Zero Trust 활성화는 카드 등록 없이 테스트하기 위해 보류했습니다. 사진 업로드 버튼은 비활성이고 메일 알림도 발송 설정 전에는 대기합니다. 사진/메일 기능은 이 단계의 실환경 검증 범위가 아닙니다.
 
 접수 알림을 실제로 보내려면 새 Cloudflare 계정의 Email Sending용 도메인과 발신 주소를 준비하고, 기존 운영 알림의 두 수신 주소를 검증합니다. 새 Worker에만 `send_email` 바인딩 이름 `EMAIL`, 발신 주소 `EMAIL_FROM`, 기존 주 수신처 `EMAIL_TO`, 추가 수신처 `EMAIL_BCC`를 설정하세요. 발송 설정이 없으면 알림은 대기로 유지됩니다. 발송 오류는 접수를 취소하지 않고 실패 상태로 남깁니다. 관리자가 원인을 확인한 뒤 **총 3회까지 수동 재시도**할 수 있습니다. 보호자 연락처와 문의 내용은 이메일 본문에 넣지 않습니다.
 
-Cloudflare CLI 인증은 아직 연결되지 않았으며, R2와 Access 활성화도 완료되지 않았습니다. 실제 배포와 실환경 테스트는 이 세 조건을 해결한 뒤 진행합니다.
+Cloudflare CLI 인증은 아직 연결되지 않았습니다. 실제 URL은 배포 후 확인합니다.
 
 ## 현재 적용한 정책과 후속 범위
 

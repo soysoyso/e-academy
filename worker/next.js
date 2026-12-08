@@ -7,7 +7,30 @@ const bad=(error,status=400)=>json({error},status);
 const digits=s=>String(s||'').replace(/\D/g,'');
 const body=async request=>{if(Number(request.headers.get('content-length')||0)>8192)return null;const raw=await request.text();if(raw.length>8192)return null;try{return JSON.parse(raw)}catch{return null}};
 const day=()=>new Date().toISOString();
+const hex=bytes=>Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+const unhex=value=>new Uint8Array(value.match(/../g)?.map(x=>parseInt(x,16))||[]);
+const signingKey=secret=>crypto.subtle.importKey('raw',new TextEncoder().encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+const signature=async(secret,value)=>hex(new Uint8Array(await crypto.subtle.sign('HMAC',await signingKey(secret),new TextEncoder().encode(value))));
+const equal=(a,b)=>{if(a.length!==b.length)return false;let diff=0;for(let i=0;i<a.length;i++)diff|=a.charCodeAt(i)^b.charCodeAt(i);return diff===0};
+const passwordReady=env=>env.AUTH_MODE==='password'&&!!env.ADMIN_LOGIN_EMAIL&&!!env.ADMIN_PASSWORD_HASH&&!!env.ADMIN_SESSION_SECRET&&env.ADMIN_SESSION_SECRET.length>=32;
+const passwordMatches=async(password,stored)=>{
+  const [iterations,salt,expected]=String(stored||'').split(':');
+  if(!/^\d+$/.test(iterations)||Number(iterations)<100000||Number(iterations)>1000000||!/^[a-f0-9]{32,}$/.test(salt)||!/^[a-f0-9]{64}$/.test(expected))return false;
+  const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveBits']);
+  const result=hex(new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',salt:unhex(salt),iterations:Number(iterations),hash:'SHA-256'},key,256)));
+  return equal(result,expected);
+};
+const sessionFrom=async(request,env)=>{
+  if(!passwordReady(env))return null;
+  const cookie=request.headers.get('cookie')?.match(/(?:^|;\s*)pangramon_admin=([^;]+)/)?.[1];
+  if(!cookie)return null;
+  const [expires,nonce,mac]=cookie.split('.');
+  if(!/^\d{13}$/.test(expires)||Number(expires)<Date.now()||!/^[a-f0-9]{32}$/.test(nonce)||!/^[a-f0-9]{64}$/.test(mac))return null;
+  const expected=await signature(env.ADMIN_SESSION_SECRET,`${expires}.${nonce}`);
+  return equal(expected,mac)?env.ADMIN_LOGIN_EMAIL.toLowerCase():null;
+};
 const actorFrom=async(request,env)=>{
+  if(env.AUTH_MODE==='password')return sessionFrom(request,env);
   if(!env.ACCESS_TEAM_DOMAIN||!env.ACCESS_AUD)return null;
   const token=request.headers.get('cf-access-jwt-assertion');if(!token)return null;
   try{
@@ -48,7 +71,7 @@ export default {async fetch(request,env,ctx){
   if(path.startsWith('/api/')&&!env.DB)return bad('새 버전의 DB가 연결되지 않았습니다.',503);
   const admin=path==='/admin'||path.startsWith('/admin/')||path.startsWith('/api/admin/');
   let actor=null,role=null;
-  if(admin){actor=await actorFrom(request,env);role=actor&&roleFor(actor,env);if(!role)return bad('관리자 접근 권한이 없습니다.',403)}
+  if(admin){actor=await actorFrom(request,env);role=actor&&(env.AUTH_MODE==='password'?'owner':roleFor(actor,env));if(!role&&path!=='/admin'&&path!=='/admin/'&&path!=='/api/admin/login'&&path!=='/api/admin/session')return bad('관리자 접근 권한이 없습니다.',401)}
   if(path==='/admin'||path==='/admin/')return env.ASSETS.fetch(new Request(new URL('/index.html',url),request));
   if(path.startsWith('/media/')&&request.method==='GET'){
     if(!env.MEDIA)return bad('이미지 저장소가 준비되지 않았습니다.',503);
@@ -62,7 +85,32 @@ export default {async fetch(request,env,ctx){
   if(request.method!=='GET'&&!sameOrigin(request))return bad('허용되지 않은 요청입니다.',403);
   try{
     const db=env.DB;
-    if(admin&&path.startsWith('/api/admin/')&&path!=='/api/admin/overview'){
+    if(path==='/api/admin/session'&&request.method==='GET')return json({authenticated:!!role,email:actor,role});
+    if(path==='/api/admin/login'&&request.method==='POST'){
+      if(!passwordReady(env))return bad('관리자 로그인이 준비되지 않았습니다.',503);
+      const input=await body(request);
+      if(!input||typeof input.email!=='string'||typeof input.password!=='string'||input.password.length>1024)return bad('로그인 정보를 확인해 주세요.');
+      const identifier=await signature(env.ADMIN_SESSION_SECRET,request.headers.get('cf-connecting-ip')||'unknown');
+      const attempts=await db.prepare("SELECT count,window_start FROM admin_login_attempts WHERE identifier=?").bind(identifier).first();
+      const now=Date.now(),fresh=!attempts||now-Number(attempts.window_start)>900000;
+      if(!fresh&&attempts.count>=5)return bad('로그인 시도가 많습니다. 15분 뒤 다시 시도해 주세요.',429);
+      const validEmail=equal(input.email.trim().toLowerCase(),env.ADMIN_LOGIN_EMAIL.toLowerCase());
+      const validPassword=await passwordMatches(input.password,env.ADMIN_PASSWORD_HASH);
+      if(!validEmail||!validPassword){
+        await db.prepare('INSERT INTO admin_login_attempts(identifier,count,window_start) VALUES(?,1,?) ON CONFLICT(identifier) DO UPDATE SET count=CASE WHEN ?-window_start>900000 THEN 1 ELSE count+1 END,window_start=CASE WHEN ?-window_start>900000 THEN ? ELSE window_start END').bind(identifier,now,now,now,now).run();
+        return bad('이메일 또는 비밀번호를 확인해 주세요.',401);
+      }
+      await db.prepare('DELETE FROM admin_login_attempts WHERE identifier=?').bind(identifier).run();
+      const expires=String(now+12*60*60*1000),nonce=hex(crypto.getRandomValues(new Uint8Array(16)));
+      const session=`${expires}.${nonce}.${await signature(env.ADMIN_SESSION_SECRET,`${expires}.${nonce}`)}`;
+      const response=json({authenticated:true,email:env.ADMIN_LOGIN_EMAIL,role:'owner'});
+      response.headers.set('set-cookie',`pangramon_admin=${session}; Max-Age=43200; Path=/; HttpOnly; Secure; SameSite=Strict`);
+      return response;
+    }
+    if(path==='/api/admin/logout'&&request.method==='POST'){
+      const response=json({ok:true});response.headers.set('set-cookie','pangramon_admin=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Strict');return response;
+    }
+    if(admin&&path.startsWith('/api/admin/')&&!['/api/admin/overview','/api/admin/login','/api/admin/session','/api/admin/logout'].includes(path)){
       const contentTask=path==='/api/admin/content'||path==='/api/admin/assets';
       if(role!=='owner'&&(contentTask?role!=='editor':role!=='intake'))return bad('해당 업무 권한이 없습니다.',403);
     }
@@ -131,7 +179,7 @@ export default {async fetch(request,env,ctx){
         role==='owner'?db.prepare('SELECT id,actor,action,target,created_at FROM audit_log ORDER BY id DESC LIMIT 100').all():{results:[]},
         role==='editor'?{results:[]}:db.prepare("SELECT c.*,a.name,a.type,a.slot_id,a.status AS application_status FROM change_requests c JOIN applications a ON a.id=c.application_id WHERE c.status='대기' ORDER BY c.created_at DESC LIMIT 100").all()
       ]);
-      return json({role,applications:apps.results,slots:slots.results,content:content.results,alerts:alerts.results,audit:auditRows.results,changes:changes.results});
+      return json({role,capabilities:{media:!!env.MEDIA,email:!!(env.EMAIL&&env.EMAIL_FROM&&env.EMAIL_TO)},applications:apps.results,slots:slots.results,content:content.results,alerts:alerts.results,audit:auditRows.results,changes:changes.results});
     }
     if(path==='/api/admin/applications'&&request.method==='GET'){
       if(role==='editor')return bad('해당 업무 권한이 없습니다.',403);

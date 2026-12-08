@@ -3,7 +3,6 @@
   "main": "worker/next.js",
   "compatibility_date": "2026-12-01",
   "assets": { "directory": "./dist", "binding": "ASSETS", "not_found_handling": "single-page-application", "run_worker_first": ["/", "/api/*", "/admin", "/admin/*", "/media/*"] },
-  "vars": { "SURFACE": "admin" },
-  "d1_databases": [{ "binding": "DB", "database_name": "pangramon-next-stage", "database_id": "0e16dd90-9cec-4b4c-a2a4-dcb07cc44004" }],
-  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "pangramon-next-stage-media" }]
+  "vars": { "SURFACE": "admin", "AUTH_MODE": "password" },
+  "d1_databases": [{ "binding": "DB", "database_name": "pangramon-next-stage", "database_id": "0e16dd90-9cec-4b4c-a2a4-dcb07cc44004" }]
 }
