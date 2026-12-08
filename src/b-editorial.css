@@ -160,6 +160,8 @@
 .design-b > .footer strong { font: 700 22px 'Noto Sans KR',sans-serif; letter-spacing: .015em; }
 .design-b > .footer :is(button,a) { color: #f3f5ef; }
 .design-b > .footer small { color: #d5ded3; }
+.design-b > .footer .footer-links { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 12px 24px; max-width: 620px; }
+.design-b > .footer .footer-links a { margin: 0; font-size: 14px; text-decoration: underline; text-underline-offset: 4px; }
 .design-b > .floating { border-color: var(--b-line); background: var(--b-white); }
 .design-b > .floating button { border-color: var(--b-line); border-radius: 2px; color: var(--b-ink); }
 .design-b > .floating button:first-child { background: var(--b-green); color: #fff; }
