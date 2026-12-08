@@ -162,6 +162,14 @@
 .design-b > .footer small { color: #d5ded3; }
 .design-b > .footer .footer-links { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 12px 24px; max-width: 620px; }
 .design-b > .footer .footer-links a { margin: 0; font-size: 14px; text-decoration: underline; text-underline-offset: 4px; }
+.design-b main .customer-center { max-width: 1050px; }
+.design-b main .contact-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; margin-bottom: 32px; }
+.design-b main .contact-grid a { display: flex; flex-direction: column; min-height: 176px; padding: 27px 29px; border: 1px solid var(--b-line); color: var(--b-ink); text-decoration: none; background: var(--b-white); }
+.design-b main .contact-grid a:hover { border-color: var(--b-green); background: var(--b-paper); }
+.design-b main .contact-grid span { font-size: 13px; color: var(--b-muted); }
+.design-b main .contact-grid strong { margin-top: 20px; font-size: clamp(18px,2vw,23px); overflow-wrap: anywhere; }
+.design-b main .contact-grid small { margin-top: auto; padding-top: 20px; color: var(--b-green); font-size: 13px; }
+.design-b main .contact-note { margin-bottom: 17px; color: var(--b-muted); }
 .design-b > .floating { border-color: var(--b-line); background: var(--b-white); }
 .design-b > .floating button { border-color: var(--b-line); border-radius: 2px; color: var(--b-ink); }
 .design-b > .floating button:first-child { background: var(--b-green); color: #fff; }
@@ -177,6 +185,8 @@
   .design-b main .curriculum-card em { grid-column: 3; }
 }
 @media (max-width: 720px) {
+  .design-b main .contact-grid { grid-template-columns: 1fr; gap: 10px; }
+  .design-b main .contact-grid a { min-height: 142px; padding: 22px; }
   .design-b > .header { height: 68px; padding-inline: 19px; }
   .design-b > .header .brand strong { font-size: 19px; }
   .design-b > .header .header-contact { display: none; }
