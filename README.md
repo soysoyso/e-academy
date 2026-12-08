@@ -39,6 +39,8 @@ Cloudflare CLI 인증은 아직 연결되지 않았습니다. 실제 URL은 배�
 
 GitHub Actions를 사용할 경우 저장소의 Actions secret `STAGE_CLOUDFLARE_API_TOKEN`, `STAGE_ADMIN_LOGIN_EMAIL`, `STAGE_ADMIN_PASSWORD_HASH`, `STAGE_ADMIN_SESSION_SECRET`와 Actions variable `STAGE_CLOUDFLARE_ACCOUNT_ID`, `STAGE_KV_NAMESPACE_ID`를 계정 소유자가 직접 등록합니다. `STAGE_DEPLOY_ENABLED` variable을 `true`로 설정한 뒤 이 브랜치에 새 커밋이 올라갈 때만 실행됩니다. 연결 전에는 작업이 건너뛰어집니다. Cloudflare 토큰은 이 계정에만 범위를 제한하고 새 Worker 생성·새 D1 스키마 적용에 필요한 권한만 부여하세요. 생성 후에는 더 좁은 권한으로 교체하는 것이 좋습니다. 비밀값은 채팅이나 PR에 남기지 마세요.
 
+관리자 계정 값은 신뢰할 수 있는 **본인 터미널**에서 `npm run credentials:stage`로 만들 수 있습니다. 출력되는 이메일·비밀번호는 로그인용이며, 해시와 세션 키는 각각 GitHub Actions secret에 등록합니다. 비밀번호 원문은 Actions secret으로도 등록하지 않고 별도로 안전하게 보관합니다. 이 명령을 채팅이나 공개 CI 로그에서 실행하지 마세요.
+
 ### 사용자 검토 범위
 
 | 검토자 | 새 URL에서 확인할 항목 | 현재 제한 |
