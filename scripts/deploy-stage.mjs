@@ -18,7 +18,9 @@ const run=(command,args)=>{
 };
 try{
   const branch=spawnSync('git',['branch','--show-current'],{cwd:root,encoding:'utf8'});
-  if(branch.status!==0||branch.stdout.trim()!=='next/admin-d1-isolated')throw Error('격리된 개발 브랜치에서만 배포할 수 있습니다.');
+  const stageBranch=branch.status===0&&branch.stdout.trim()==='next/admin-d1-isolated';
+  const stageAction=process.env.GITHUB_REF==='refs/heads/next/admin-d1-isolated'&&process.env.GITHUB_REPOSITORY==='soysoyso/e-academy';
+  if(!stageBranch&&!stageAction)throw Error('격리된 개발 브랜치에서만 배포할 수 있습니다.');
   const configs={};
   for(const [surface,file] of Object.entries({client:'wrangler.jsonc',admin:'wrangler.admin.jsonc'})){
     const config=JSON.parse(await readFile(resolve(root,file),'utf8'));
