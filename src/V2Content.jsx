@@ -18,9 +18,9 @@ export function BookingGuide({type}){
  return <div className="v2-guide"><strong>방문 전에 확인해 주세요</strong><p>모집 대상과 장소는 담당자 확인 후 안내</p><div><span>진행 시간은 담당자 확인 후 안내</span><span>{test?'필기도구와 현재 공부하는 교재':'보호자 참석, 궁금한 점 메모'}</span></div><small>신청 후 담당자가 일정을 확정합니다. 마감 회차 대기는 운영하지 않으며, 변경·취소는 담당자에게 문의해 주세요.</small></div>
 }
 
-export function V2Page({route,go,course,news}){
+export function V2Page({route,go,course,news,published={}}){
  if(route==='U02')return <section className="page">{heading('PANGRAMON 소개','학년보다 현재 실력을 살핍니다','파닉스에서 읽기·말하기·쓰기까지 이어지는 과정을 소개합니다.')}
-   <div className="v2-editorial"><p className="v2-lead">같은 학년이어도 영어를 접한 시간과 현재 할 수 있는 표현은 다릅니다. 학년은 탐색 기준으로 보고, 시작 단계는 상담과 진단 뒤 안내합니다.</p>{rows([['시작은 소리에서','Kinder와 Seed에서 영어 소리와 파닉스 규칙을 익힙니다.'],['읽은 것을 말로','Sprout에서는 리딩과 스피킹을 함께 연습합니다.'],['문장과 글로','Branch 이후 문법·독해·쓰기의 연결을 넓힙니다.']])}</div>
+   <div className="v2-editorial"><p className="v2-lead">{published.intro?.published||'같은 학년이어도 영어를 접한 시간과 현재 할 수 있는 표현은 다릅니다. 학년은 탐색 기준으로 보고, 시작 단계는 상담과 진단 뒤 안내합니다.'}</p>{rows([['시작은 소리에서','Kinder와 Seed에서 영어 소리와 파닉스 규칙을 익힙니다.'],['읽은 것을 말로','Sprout에서는 리딩과 스피킹을 함께 연습합니다.'],['문장과 글로','Branch 이후 문법·독해·쓰기의 연결을 넓힙니다.']])}</div>
    <aside className="v2-aside"><b>교사진·시설</b><p>교사진과 시설 정보는 확인 후 안내하겠습니다.</p></aside>{cta('교육 과정 보기','U03',go)}</section>;
  if(route==='U05')return <section className="page">{heading('교육 과정',course.title,course.copy)}
    <div className="v2-facts"><div><small>대상</small><b>{course.audience}</b></div><div><small>영어 수준</small><b>상담·진단 후 확인</b></div><div><small>과정 구성</small><b>{course.stages}</b></div><div><small>수업 시간</small><b>반 배정 시 안내</b></div></div>
@@ -36,7 +36,7 @@ export function V2Page({route,go,course,news}){
  if(route==='U09')return <section className="page">{heading('PANGRAMON 소식','학원 소식','설명회와 입학 안내를 확인하세요.')}
    <div className="v2-news">{news.filter(n=>n.published).map(n=><article key={n.id}><small>{n.kind==='모집'?n.until+'까지 신청': '상시 안내'}</small><h2>{n.title}</h2><p>{n.copy}</p>{cta(n.kind==='모집'?'설명회 회차 보기':'입학 안내',n.kind==='모집'?'U13':'U07',go,true)}</article>)}{!news.some(n=>n.published)&&<div className="v2-aside">현재 게시된 소식이 없습니다. 입학 안내를 확인하거나 상담을 신청해 주세요.</div>}</div></section>;
  if(route==='U10')return <section className="page">{heading('이용 안내','자주 묻는 질문','신청 전에 궁금한 점을 확인해 보세요.')}
-   <div className="faq">{faqs.map(([q,a])=><details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div><aside className="v2-aside"><b>오시는 길</b><p>캠퍼스 주소와 상담 가능 시간은 실제 운영 정보가 정해지면 안내합니다.</p></aside>{cta('상담 신청','U11',go)}</section>;
+   <div className="faq">{(published.faq?.published?published.faq.published.split('\n').map(line=>line.split('|').map(s=>s.trim())).filter(pair=>pair.length===2&&pair[0]&&pair[1]):faqs).map(([q,a])=><details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div><aside className="v2-aside"><b>오시는 길</b><p>{published.contact?.published||'캠퍼스 주소와 상담 가능 시간은 실제 운영 정보가 정해지면 안내합니다.'}</p></aside>{cta('상담 신청','U11',go)}</section>;
  return null;
 }
 

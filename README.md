@@ -1,40 +1,36 @@
-# PANGRAMON B — Cloudflare Pages용 소스
+# PANGRAMON 차기 버전 — 독립 개발 브랜치
 
-이 파일은 `lumi-english-academy-v2.yidooooo.chatgpt.site`의 2026-12-07 최신 공개 B안 화면을 기준으로 만든 별도 배포본입니다. 현재 공개 브랜드명은 PANGRAMON입니다. 비교용 A안 및 관리자 데모는 제거했습니다. 기존 ChatGPT Site는 변경하지 않았습니다.
+이 브랜치는 현재 사용 중인 `pangramon-academy.pages.dev`와 운영 Google Sheet, Apps Script, 접수 Worker를 변경하지 않습니다. 클라이언트 B안의 화면과 문의 채널을 기반으로, 새 Cloudflare Worker와 **새 D1**에서 신청·일정·콘텐츠·어드민을 연결합니다. 기존 운영 데이터를 새 DB로 자동 복사하거나 공유하지 않습니다.
 
-## 로컬 실행
+## 구성
 
-Node.js 설치 후:
+| 새 주소 | 역할 |
+| --- | --- |
+| `/` | 기존 클라이언트 B안 |
+| `/admin` | 관리자 화면, Cloudflare Access 인증 필수 |
+| `/api/applications` | 새 D1에 신청 저장 |
+| `/api/public` | 공개 회차와 게시 콘텐츠 |
+| `/api/admin/*` | 새 D1의 신청 처리·일정·게시·이력 |
 
-```bash
-npm ci
-npm run dev
-```
+어드민에는 대시보드, 신청 조회/담당자/상태 처리, 테스트·설명회 회차, 홈·소개·과정·FAQ·오시는 길·소식 게시, 알림 작업 조회, 운영 규칙과 변경 이력이 있습니다. 이메일 발송과 이미지 업로드, 역할별 권한, 변경·취소 요청 승인 기능은 아직 구현되지 않았습니다. 알림 작업은 `대기`로만 기록되므로 발송 성공으로 간주하지 마세요.
 
-프로덕션 빌드 확인: `npm run build` (결과: `dist/`).
+## 별도 테스트 환경 준비
 
-## GitHub에 올리기
+1. Cloudflare에서 **새 Worker 프로젝트**와 **새 D1 데이터베이스**를 만듭니다. 운영 Pages 프로젝트와 운영 시트·스크립트 설정은 변경하지 않습니다.
+2. `wrangler.jsonc`의 `database_id`에 **새 테스트 DB의 ID**를 입력합니다. 프로젝트 이름이 운영 Worker 이름과 다른지 확인합니다.
+3. `npx wrangler d1 execute pangramon-next-stage --remote --file=schema.sql`로 새 DB에만 스키마를 적용합니다. 실행 전 선택된 계정·DB 이름·ID를 확인합니다.
+4. Cloudflare Access에서 새 도메인의 `/admin*`, `/api/admin/*` 경로를 허용된 관리자에게만 열고, 같은 Access application의 팀 도메인과 AUD를 새 Worker의 `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` 설정에 입력합니다. Worker도 JWT 서명·발급자·대상을 확인하며 설정이 비어 있으면 관리자 접근을 거부합니다.
+5. 새 Worker 빌드에 `VITE_INTAKE_ENABLED=true`, `VITE_OPERATOR_NAME`, `VITE_RETENTION_PERIOD`를 설정합니다. 운영자가 실제 개인정보 안내 문구와 보관·파기 절차를 확정하기 전에는 접수를 활성화하지 않습니다. `VITE_` 값에 비밀키를 넣지 않습니다.
+6. `npm ci`, `npm test`, `npm run build` 후 **새 Worker에만** 배포합니다. 테스트 접수는 새 D1 행과 새 어드민 목록에만 나타나야 합니다.
 
-비공개 저장소를 만든 뒤 이 ZIP의 **폴더 안 파일**을 저장소 루트에 올리세요. `node_modules`와 `dist`는 올리지 않습니다. 이미지 `public/hero-reading.png`는 꼭 포함하세요.
+`wrangler.jsonc`의 DB ID는 의도적으로 자리 표시자로 남겨 두었습니다. 계정에 새 DB가 생성되기 전에는 배포가 완료될 수 없습니다.
 
-## Cloudflare Pages 연결
+## 운영 전 결정
 
-Workers & Pages → Create → Pages → Git repository 연결 → 저장소 선택.
+- 개인정보 수집 동의 문구, 보관기간, 파기 및 권한 정책
+- 운영자 이메일 알림 서비스와 실패 재시도 정책
+- 상담 중복 기준, 완료 후 재상담, 상담 담당자별 권한
+- 설명회 동반 인원, 예약 확정과 변경·취소 승인 기준
+- 공지 이미지 권리와 게시 검수 책임자
 
-- Production branch: `main`
-- Framework preset: `Vite` (또는 None으로 수동 설정)
-- Build command: `npm run build`
-- Build output directory: `dist`
-- Root directory: 저장소 루트
-
-GitHub `main`에 변경을 올릴 때마다 자동 배포됩니다.
-
-## 현재 배포 및 접수 연결
-
-현재 B안은 `https://pangramon-academy.pages.dev/`에 직접 업로드 방식으로 배포했습니다. GitHub 커밋은 이 배포에 자동 반영되지 않습니다. 접수 기능의 코드와 계정별 연결 순서는 [INTEGRATION.md](INTEGRATION.md)에 정리했습니다.
-
-## 공개 전 확인
-
-현재 상담/레벨테스트/설명회 화면은 **디자인 시안**입니다. 구글시트가 생성됐지만 Apps Script와 Worker의 실제 배포, 개인정보 안내 및 운영 정보가 완성되지 않아 접수 버튼은 비활성화 상태입니다. 해당 값을 설정하고 테스트 접수가 시트에 기록되는 것을 확인한 뒤 활성화하세요. 테스트용 일정, 연락 정보 및 학원 운영 문구도 실제 정보로 교체해야 합니다.
-
-디자인 B안의 외형과 공개 교육과정은 유지했습니다. 이 패키지는 배포 소스이며 현재 운영 사이트의 설정, 도메인 또는 기존 저장소와 자동 동기화되지는 않습니다.
+기존 GitHub 저장소의 `main`이나 운영 Cloudflare 배포를 이 브랜치에 자동 연결하지 마세요. 운영 전환은 새 버전 검증 후 별도로 결정합니다.

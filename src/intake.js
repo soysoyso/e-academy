@@ -1,7 +1,7 @@
 const env = import.meta.env;
 
 export const intake = {
-  apiUrl: env.VITE_INTAKE_API_URL || '',
+  apiUrl: '/api/applications',
   operator: env.VITE_OPERATOR_NAME || '',
   contact: '054-444-8271',
   retention: env.VITE_RETENTION_PERIOD || '',
