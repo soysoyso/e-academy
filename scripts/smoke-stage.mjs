@@ -20,8 +20,9 @@ async function request(base, path, method = 'GET', payload, cookie) {
   return { response, data };
 }
 
-const publicPage = await fetch(client);
-const adminPage = await fetch(admin + '/admin');
+const publicPage = await fetch(client, { redirect: 'manual' });
+const adminPage = await fetch(admin + '/admin', { redirect: 'manual' });
+console.log('첫 화면 응답:', { client: publicPage.status, clientLocation: publicPage.headers.get('location'), admin: adminPage.status, adminLocation: adminPage.headers.get('location') });
 assert.equal(publicPage.status, 200, '클라이언트 페이지');
 assert.equal(adminPage.status, 200, '어드민 페이지');
 
