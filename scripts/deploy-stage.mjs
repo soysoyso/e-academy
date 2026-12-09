@@ -54,7 +54,7 @@ try{
     await writeFile(generated,JSON.stringify(config,null,2),{mode:0o600});files.push(generated);configs[surface]=generated;
   }
   const secrets=resolve(root,`.stage-deploy-secrets-${suffix}.json`);
-  const salt=randomBytes(16),iterations=210000;
+  const salt=randomBytes(16),iterations=100000;
   const passwordHash=process.env.ADMIN_PASSWORD?`${iterations}:${salt.toString('hex')}:${pbkdf2Sync(process.env.ADMIN_PASSWORD,salt,iterations,32,'sha256').toString('hex')}`:process.env.ADMIN_PASSWORD_HASH;
   const sessionSecret=process.env.ADMIN_PASSWORD?randomBytes(32).toString('base64url'):process.env.ADMIN_SESSION_SECRET;
   await writeFile(secrets,JSON.stringify({ADMIN_LOGIN_EMAIL:process.env.ADMIN_LOGIN_EMAIL,ADMIN_PASSWORD_HASH:passwordHash,ADMIN_SESSION_SECRET:sessionSecret}),{mode:0o600});files.push(secrets);

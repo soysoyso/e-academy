@@ -15,7 +15,7 @@ const equal=(a,b)=>{if(a.length!==b.length)return false;let diff=0;for(let i=0;i
 const passwordReady=env=>env.AUTH_MODE==='password'&&!!env.ADMIN_LOGIN_EMAIL&&!!env.ADMIN_PASSWORD_HASH&&!!env.ADMIN_SESSION_SECRET&&env.ADMIN_SESSION_SECRET.length>=32;
 const passwordMatches=async(password,stored)=>{
   const [iterations,salt,expected]=String(stored||'').split(':');
-  if(!/^\d+$/.test(iterations)||Number(iterations)<100000||Number(iterations)>1000000||!/^[a-f0-9]{32,}$/.test(salt)||!/^[a-f0-9]{64}$/.test(expected))return false;
+  if(!/^\d+$/.test(iterations)||Number(iterations)!==100000||!/^[a-f0-9]{32,}$/.test(salt)||!/^[a-f0-9]{64}$/.test(expected))return false;
   const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveBits']);
   const result=hex(new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',salt:unhex(salt),iterations:Number(iterations),hash:'SHA-256'},key,256)));
   return equal(result,expected);
@@ -298,5 +298,5 @@ export default {async fetch(request,env,ctx){
       await audit(db,actor,'콘텐츠 '+action,id,prev,{title,status,starts,ends});return json({ok:true});
     }
     return bad('경로를 찾을 수 없습니다.',404);
-  }catch(error){console.error('Next API failed',error?.name,String(error?.message||'').slice(0,200));return bad('요청 처리 중 오류가 발생했습니다.',500)}
+  }catch(error){console.error('Next API failed',error?.name);return bad('요청 처리 중 오류가 발생했습니다.',500)}
 }};
