@@ -61,7 +61,15 @@ const gifUpload = await fetch(admin + '/api/admin/assets', {
 assert.equal(gifUpload.status, 201, '어드민 GIF 업로드');
 const gifPath = (await gifUpload.json()).url;
 assert.match(gifPath, /^\/media\/[\w-]+\.gif$/);
-assert.equal((await fetch(client + gifPath)).headers.get('content-type'), 'image/gif', '고객 화면 GIF 제공');
+let gifDelivery;
+for (let attempt = 0; attempt < 30; attempt++) {
+  gifDelivery = await fetch(client + gifPath);
+  if (gifDelivery.status === 200 && gifDelivery.headers.get('content-type') === 'image/gif') break;
+  await new Promise(resolve => setTimeout(resolve, 3000));
+}
+const gifError = gifDelivery.status === 200 ? '' : (await gifDelivery.text()).slice(0, 160);
+assert.equal(gifDelivery.status, 200, `고객 화면 GIF 제공: ${gifDelivery.status} ${gifError}`);
+assert.equal(gifDelivery.headers.get('content-type'), 'image/gif', '고객 화면 GIF 형식');
 const listed = await request(admin, `/api/admin/applications?q=${encodeURIComponent(id)}`, 'GET', undefined, cookie);
 assert.equal(listed.response.status, 200, '관리자 신청 목록');
 assert.equal(listed.data?.applications?.[0]?.id, id, '클라이언트 신청이 관리자에게 표시');
