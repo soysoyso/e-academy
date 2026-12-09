@@ -37,6 +37,7 @@ jobs:
           set +e
           node scripts/smoke-stage.mjs
           result=$?
+          sleep 4
           kill "$tail_pid" 2>/dev/null || true
           if [ "$result" -ne 0 ]; then
             grep -A35 -B12 -F '/api/admin/login' stage-tail.log | tail -70 || true
