@@ -12,6 +12,12 @@ const unhex=value=>new Uint8Array(value.match(/../g)?.map(x=>parseInt(x,16))||[]
 const signingKey=secret=>crypto.subtle.importKey('raw',new TextEncoder().encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);
 const signature=async(secret,value)=>hex(new Uint8Array(await crypto.subtle.sign('HMAC',await signingKey(secret),new TextEncoder().encode(value))));
 const equal=(a,b)=>{if(a.length!==b.length)return false;let diff=0;for(let i=0;i<a.length;i++)diff|=a.charCodeAt(i)^b.charCodeAt(i);return diff===0};
+const imagePath=/^\/media\/[a-f0-9-]{36}\.(png|jpg|webp|gif)$/;
+const validImageDraft=value=>{
+  if(!value)return true;
+  if(imagePath.test(value))return true; // Existing single-image posts remain valid.
+  try{const images=JSON.parse(value);return Array.isArray(images)&&images.length>=1&&images.length<=5&&images.every(x=>typeof x==='string'&&imagePath.test(x))}catch{return false}
+};
 const passwordReady=env=>env.AUTH_MODE==='password'&&!!env.ADMIN_LOGIN_EMAIL&&!!env.ADMIN_PASSWORD_HASH&&!!env.ADMIN_SESSION_SECRET&&env.ADMIN_SESSION_SECRET.length>=32;
 const passwordMatches=async(password,stored)=>{
   const [iterations,salt,expected]=String(stored||'').split(':');
@@ -76,10 +82,10 @@ export default {async fetch(request,env,ctx){
   if(path.startsWith('/media/')&&request.method==='GET'){
     if(!env.MEDIA)return bad('이미지 저장소가 준비되지 않았습니다.',503);
     const key=path.slice('/media/'.length);
-    if(!/^[a-f0-9-]{36}\.(png|jpg|webp)$/.test(key))return bad('이미지를 찾을 수 없습니다.',404);
+    if(!/^[a-f0-9-]{36}\.(png|jpg|webp|gif)$/.test(key))return bad('이미지를 찾을 수 없습니다.',404);
     const file=await env.MEDIA.getWithMetadata(key,'arrayBuffer');if(!file.value)return bad('이미지를 찾을 수 없습니다.',404);
     const contentType=file.metadata?.contentType;
-    if(!['image/jpeg','image/png','image/webp'].includes(contentType))return bad('이미지 형식을 확인할 수 없습니다.',500);
+    if(!['image/jpeg','image/png','image/webp','image/gif'].includes(contentType))return bad('이미지 형식을 확인할 수 없습니다.',500);
     return new Response(file.value,{headers:{'content-type':contentType,'cache-control':'public, max-age=31536000, immutable','x-content-type-options':'nosniff'}});
   }
   if(!path.startsWith('/api/'))return env.ASSETS.fetch(request);
@@ -120,14 +126,15 @@ export default {async fetch(request,env,ctx){
     if(path==='/api/admin/assets'&&request.method==='PUT'){
       if(!env.MEDIA)return bad('이미지 저장소가 준비되지 않았습니다.',503);
       const type=request.headers.get('content-type');
-      if(!['image/jpeg','image/png','image/webp'].includes(type)||Number(request.headers.get('content-length')||0)>5_000_000)return bad('5MB 이하의 JPG·PNG·WebP 이미지를 사용해 주세요.');
+      if(!['image/jpeg','image/png','image/webp','image/gif'].includes(type)||Number(request.headers.get('content-length')||0)>5_000_000)return bad('5MB 이하의 JPG·PNG·WebP·GIF 이미지를 사용해 주세요.');
       const bytes=new Uint8Array(await request.arrayBuffer());
       const valid=bytes.length<=5_000_000&&bytes.length>16&&(
         (type==='image/jpeg'&&bytes[0]===255&&bytes[1]===216&&bytes[2]===255)||
         (type==='image/png'&&bytes.slice(0,4).join(',')==='137,80,78,71')||
-        (type==='image/webp'&&String.fromCharCode(...bytes.slice(0,4))==='RIFF'&&String.fromCharCode(...bytes.slice(8,12))==='WEBP'));
+        (type==='image/webp'&&String.fromCharCode(...bytes.slice(0,4))==='RIFF'&&String.fromCharCode(...bytes.slice(8,12))==='WEBP')||
+        (type==='image/gif'&&['GIF87a','GIF89a'].includes(String.fromCharCode(...bytes.slice(0,6)))));
       if(!valid)return bad('이미지 형식을 확인해 주세요.');
-      const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[type],key=crypto.randomUUID()+'.'+ext;
+      const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif'}[type],key=crypto.randomUUID()+'.'+ext;
       await env.MEDIA.put(key,bytes.buffer,{metadata:{contentType:type}});
       return json({url:'/media/'+key},201);
     }
@@ -279,7 +286,7 @@ export default {async fetch(request,env,ctx){
       if(!/^(home|intro|hero-photo|course-banner|course-banner-photo|course-[a-z-]+|faq|contact|notice-[a-z0-9-]+)$/.test(id)||!['home','intro','image','course','faq','contact','notice','info'].includes(kind)||!title||title.length>100||draft.length>5000)return bad('콘텐츠 정보를 확인해 주세요.');
       if((id.startsWith('notice-')&&!['notice','info'].includes(kind))||(id.startsWith('course-')&&!['course-banner','course-banner-photo'].includes(id)&&kind!=='course'))return bad('콘텐츠 유형을 확인해 주세요.');
       if(id==='course-banner'&&kind!=='home')return bad('콘텐츠 유형을 확인해 주세요.');
-      if(['hero-photo','course-banner-photo'].includes(id)&&(kind!=='image'||(draft&&!/^\/media\/[a-f0-9-]{36}\.(png|jpg|webp)$/.test(draft))))return bad('업로드된 이미지를 선택해 주세요.');
+      if(['hero-photo','course-banner-photo'].includes(id)&&(kind!=='image'||!validImageDraft(draft)))return bad('업로드된 이미지를 1~5장 선택해 주세요.');
       const action=input.action;
       if(!['draft','publish','hide'].includes(action))return bad('저장 방식을 확인해 주세요.');
       const starts=input.startsAt||null,ends=input.endsAt||null;

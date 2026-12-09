@@ -48,6 +48,17 @@ test('별도 D1에서 접수·어드민 처리·게시가 연결되고 인증 �
   assert.equal((await worker.fetch(req('/api/admin/content','POST',{id:'course-banner-photo',kind:'image',title:'과정 배너 사진',draft:imageUrl,action:'publish'},true),env)).status,200);
   assert.equal((await worker.fetch(req('/api/admin/content','POST',{id:'course-banner',kind:'home',title:'과정 배너 문구',draft:'상담 전에 확인하세요.',action:'publish'},true),env)).status,200);
   assert.equal((await worker.fetch(req(imageUrl),env)).headers.get('content-type'),'image/png');
+  const gif=new Uint8Array([71,73,70,56,57,97,1,0,1,0,128,0,0,0,0,0,0]);
+  const gifResponse=await worker.fetch(new Request(origin+'/api/admin/assets',{method:'PUT',headers:{origin,'content-type':'image/gif','cf-access-jwt-assertion':token},body:gif}),env);
+  assert.equal(gifResponse.status,201);
+  const gifUrl=(await gifResponse.json()).url;
+  assert.equal((await worker.fetch(req(gifUrl),env)).headers.get('content-type'),'image/gif');
+  const slides=JSON.stringify([gifUrl,imageUrl]);
+  assert.equal((await worker.fetch(req('/api/admin/content','POST',{id:'hero-photo',kind:'image',title:'롤링 배너',draft:slides,action:'publish'},true),env)).status,200);
+  assert.equal((await (await worker.fetch(req('/api/public'),env)).json()).content.find(x=>x.id==='hero-photo').published,slides);
+  assert.equal((await worker.fetch(req('/api/admin/content','POST',{id:'hero-photo',kind:'image',title:'초과 배너',draft:JSON.stringify(Array(6).fill(gifUrl)),action:'publish'},true),env)).status,400);
+  assert.equal((await worker.fetch(req('/api/admin/content','POST',{id:'hero-photo',kind:'image',title:'외부 배너',draft:JSON.stringify(['https://external.example/image.gif']),action:'publish'},true),env)).status,400);
+  assert.equal((await worker.fetch(new Request(origin+'/api/admin/assets',{method:'PUT',headers:{origin,'content-type':'image/gif','cf-access-jwt-assertion':token},body:new Uint8Array(17)}),env)).status,400);
   const created=await worker.fetch(req('/api/applications','POST',{type:'상담',name:'테스트',phone:'010-1234-5678',grade:'3학년',consent:true,website:''}),env);
   assert.equal(created.status,201);
   const id=(await created.json()).id;

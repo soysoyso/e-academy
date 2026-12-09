@@ -6,3 +6,13 @@
 .ad-caption{font-size:13px;color:#66756b}
 .ad-group{border-bottom:1px solid #e2e8e1;padding-bottom:15px;margin-bottom:20px}
 .ad-group h3{font-size:15px;margin-bottom:7px}
+.ad-banner-list{list-style:none;margin:14px 0;padding:0;display:grid;gap:10px}
+.ad-banner-list li{display:flex;align-items:center;gap:12px;padding:10px;border:1px solid #d9e0d8;flex-wrap:wrap}
+.ad-banner-list img{width:96px;height:62px;object-fit:cover}
+.ad-banner-list span{flex:1;min-width:100px;font-size:13px;overflow-wrap:anywhere}
+.ad-banner-list li div{display:flex;gap:5px;flex-wrap:wrap}
+.ad-preview .banner-carousel{position:relative;overflow:hidden;height:240px;background:#e7e9e3}
+.ad-preview .banner-carousel__slide{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ad-preview .banner-carousel__slide--in{animation:banner-enter-right .55s ease-out both}
+.ad-preview .banner-carousel__slide--out{animation:banner-leave-right .55s ease-out both}
+.ad-preview .banner-carousel__count{position:absolute;right:10px;bottom:10px;background:#1f3028bb;color:#fff;padding:4px 8px}

@@ -54,6 +54,14 @@ const uploaded = await fetch(admin + '/api/admin/assets', {
 });
 assert.equal(uploaded.status, 201, `어드민 이미지 업로드: ${uploaded.status}`);
 assert.match((await uploaded.json()).url, /^\/media\/[\w-]+\.png$/);
+const gif = Buffer.from('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==', 'base64');
+const gifUpload = await fetch(admin + '/api/admin/assets', {
+  method: 'PUT', headers: { origin: admin, cookie, 'content-type': 'image/gif' }, body: gif,
+});
+assert.equal(gifUpload.status, 201, '어드민 GIF 업로드');
+const gifPath = (await gifUpload.json()).url;
+assert.match(gifPath, /^\/media\/[\w-]+\.gif$/);
+assert.equal((await fetch(client + gifPath)).headers.get('content-type'), 'image/gif', '고객 화면 GIF 제공');
 const listed = await request(admin, `/api/admin/applications?q=${encodeURIComponent(id)}`, 'GET', undefined, cookie);
 assert.equal(listed.response.status, 200, '관리자 신청 목록');
 assert.equal(listed.data?.applications?.[0]?.id, id, '클라이언트 신청이 관리자에게 표시');

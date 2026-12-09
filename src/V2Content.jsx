@@ -1,5 +1,6 @@
 import React from 'react';
 import {isFutureSlot,transitionMap} from './domain';
+import {BannerCarousel} from './BannerCarousel';
 
 const money=[['수강료','개설 정보 준비 중'],['교재·테스트 비용','포함 여부 준비 중'],['환불 기준','등록 전 확인할 수 있도록 제공 예정']];
 const faqs=[
@@ -25,7 +26,7 @@ export function V2Page({route,go,course,news,published={}}){
  if(route==='U05')return <section className="page">{heading('교육 과정',course.title,course.copy)}
    <div className="v2-facts"><div><small>대상</small><b>{course.audience}</b></div><div><small>영어 수준</small><b>상담·진단 후 확인</b></div><div><small>과정 구성</small><b>{course.stages}</b></div><div><small>수업 시간</small><b>반 배정 시 안내</b></div></div>
    <p className="v2-disclaimer">학년은 과정을 둘러보는 기준입니다. 실제 반은 현재 수준을 살핀 뒤 정합니다.</p><h2 className="v2-section-title">수업에서는 이런 활동을 해요</h2>{rows(course.points.map((p,i)=>[p,course.activities[i]]))}
-   <div className="v2-callout">{published['course-banner-photo']?.published&&<img className="v2-callout-photo" src={published['course-banner-photo'].published} alt={published['course-banner-photo'].title}/>}<h2>등록 전에 확인할 내용</h2>{costs}<p>{published['course-banner']?.published||'시간표, 수강료와 환불 기준은 운영 정보가 정해지면 게시합니다.'}</p><div className="actions">{cta('레벨테스트 예약','U12',go)}{cta('상담 신청','U11',go,true)}{cta('입학 절차','U07',go,true)}</div></div></section>;
+   <div className="v2-callout">{published['course-banner-photo']?.published&&<BannerCarousel variant="course" value={published['course-banner-photo'].published} title={published['course-banner-photo'].title}/>}<h2>등록 전에 확인할 내용</h2>{costs}<p>{published['course-banner']?.published||'시간표, 수강료와 환불 기준은 운영 정보가 정해지면 게시합니다.'}</p><div className="actions">{cta('레벨테스트 예약','U12',go)}{cta('상담 신청','U11',go,true)}{cta('입학 절차','U07',go,true)}</div></div></section>;
  if(route==='U06')return <section className="page">{heading('수업 이야기','읽은 것을 자기 말로','수업에서 아이가 해보는 활동을 소개합니다.')}
    <div className="v2-editorial">{rows([['듣고 말하기','새 표현을 들은 뒤, 익숙한 상황에서 직접 말해 봅니다.'],['읽고 묻기','그림책이나 짧은 글을 읽고 “왜 그랬을까?”를 함께 이야기합니다.'],['쓰고 돌아보기','자기 문장으로 적어 보고, 다음 시간에 더 연습할 표현을 찾습니다.']])}</div>
    <aside className="v2-aside"><b>학생 작품과 후기</b><p>현재 게시된 실제 사례는 없습니다. 향후 보호자 게시 동의와 내용 확인을 거쳐 공개합니다.</p></aside>{cta('교육 과정 보기','U03',go)}</section>;
