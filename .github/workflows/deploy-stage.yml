@@ -28,4 +28,15 @@ jobs:
         env:
           ADMIN_LOGIN_EMAIL: ${{ secrets.STAGE_ADMIN_LOGIN_EMAIL }}
           ADMIN_PASSWORD: ${{ secrets.STAGE_ADMIN_PASSWORD }}
-        run: node scripts/smoke-stage.mjs
+          CLOUDFLARE_API_TOKEN: ${{ secrets.STAGE_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.STAGE_CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          timeout 25s npx wrangler tail pangramon-admin-next-stage --format=json > stage-tail.log 2>&1 &
+          tail_pid=$!
+          sleep 3
+          set +e
+          node scripts/smoke-stage.mjs
+          result=$?
+          kill "$tail_pid" 2>/dev/null || true
+          if [ "$result" -ne 0 ]; then grep -F 'Next API failed' stage-tail.log || true; fi
+          exit "$result"

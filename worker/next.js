@@ -298,5 +298,5 @@ export default {async fetch(request,env,ctx){
       await audit(db,actor,'콘텐츠 '+action,id,prev,{title,status,starts,ends});return json({ok:true});
     }
     return bad('경로를 찾을 수 없습니다.',404);
-  }catch(error){console.error('Next API failed',error?.name);return bad('요청 처리 중 오류가 발생했습니다.',500)}
+  }catch(error){console.error('Next API failed',error?.name,String(error?.message||'').slice(0,200));return bad('요청 처리 중 오류가 발생했습니다.',500)}
 }};
