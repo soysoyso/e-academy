@@ -38,5 +38,7 @@ jobs:
           node scripts/smoke-stage.mjs
           result=$?
           kill "$tail_pid" 2>/dev/null || true
-          if [ "$result" -ne 0 ]; then grep -F 'Next API failed' stage-tail.log || true; fi
+          if [ "$result" -ne 0 ]; then
+            grep -F 'Next API failed' stage-tail.log || sed -n '1,20p' stage-tail.log
+          fi
           exit "$result"
