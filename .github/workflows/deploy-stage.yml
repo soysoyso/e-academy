@@ -24,3 +24,8 @@ jobs:
           ADMIN_LOGIN_EMAIL: ${{ secrets.STAGE_ADMIN_LOGIN_EMAIL }}
           ADMIN_PASSWORD: ${{ secrets.STAGE_ADMIN_PASSWORD }}
         run: npm run deploy:stage
+      - name: Verify isolated live intake and admin flow
+        env:
+          ADMIN_LOGIN_EMAIL: ${{ secrets.STAGE_ADMIN_LOGIN_EMAIL }}
+          ADMIN_PASSWORD: ${{ secrets.STAGE_ADMIN_PASSWORD }}
+        run: node scripts/smoke-stage.mjs
