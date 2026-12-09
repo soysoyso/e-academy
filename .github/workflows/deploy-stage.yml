@@ -39,6 +39,6 @@ jobs:
           result=$?
           kill "$tail_pid" 2>/dev/null || true
           if [ "$result" -ne 0 ]; then
-            grep -F 'Next API failed' stage-tail.log || sed -n '1,20p' stage-tail.log
+            grep -A35 -B12 -F '/api/admin/login' stage-tail.log | tail -70 || true
           fi
           exit "$result"
