@@ -1,18 +1,20 @@
 # PANGRAMON 차기 버전 — 독립 개발 브랜치
 
+**관리자용:** [처음 사용하는 사람을 위한 어드민 매뉴얼](docs/admin-manual.md) — 메뉴별 홈페이지 반영 위치와 배너·신청 처리 방법.
+
 이 브랜치는 현재 사용 중인 `pangramon-academy.pages.dev`와 운영 Google Sheet, Apps Script, 접수 Worker를 변경하지 않습니다. 클라이언트 B안의 화면과 문의 채널을 기반으로, 새 Cloudflare Worker와 **새 D1**에서 신청·일정·콘텐츠·어드민을 연결합니다. 기존 운영 데이터를 새 DB로 자동 복사하거나 공유하지 않습니다.
 
 ## 구성
 
 | 새 주소(배포 후) | 역할 |
 | --- | --- |
-| `pangramon-client-next-stage.<계정>.workers.dev/` | 기존 클라이언트 B안 기반 다음 버전 |
-| `pangramon-admin-next-stage.<계정>.workers.dev/admin` | 관리자 화면, 테스트용 비밀번호 로그인 |
+| `https://pangramon-client-next-stage.syk96548658.workers.dev/` | 기존 클라이언트 B안 기반 다음 버전 |
+| `https://pangramon-admin-next-stage.syk96548658.workers.dev/admin` | 관리자 화면, 테스트용 비밀번호 로그인 |
 | `/api/applications` | 새 D1에 신청 저장 |
 | `/api/public` | 공개 회차와 게시 콘텐츠 |
 | `/api/admin/*` | 새 D1의 신청 처리·일정·게시·이력 |
 
-두 Worker는 같은 **새 테스트 D1**을 사용하지만 호스트가 다릅니다. 클라이언트 Worker는 `/admin`과 관리 API를 404로 막고, 어드민 Worker는 공개 신청 API를 404로 막습니다. 브라우저 요청은 각각 자기 호스트의 API를 사용합니다. 현재 운영 주소 `https://pangramon-academy.pages.dev/`와 운영 Worker 이름은 어느 설정에도 사용하지 않습니다. 위 새 주소는 **예상 형식**이며 아직 실제 URL이 아닙니다.
+두 Worker는 같은 **새 테스트 D1**을 사용하지만 호스트가 다릅니다. 클라이언트 Worker는 `/admin`과 관리 API를 404로 막고, 어드민 Worker는 공개 신청 API를 404로 막습니다. 브라우저 요청은 각각 자기 호스트의 API를 사용합니다. 현재 운영 주소 `https://pangramon-academy.pages.dev/`와 운영 Worker 이름은 어느 설정에도 사용하지 않습니다.
 
 어드민에는 대시보드, 신청 조회/담당자/상태 처리, 변경·취소 요청 승인/반려, 테스트·설명회 회차, 홈·소개·과정·FAQ·오시는 길·소식 게시, 대표 사진 및 교육 과정 안내 배너 이미지 업로드, 알림 작업 조회·실패 재시도, 운영 규칙과 변경 이력이 있습니다. 이메일 설정이 없다면 알림 작업은 `대기`로 남으며 발송 성공으로 간주하지 마세요.
 
@@ -22,16 +24,16 @@
 
 1. **완료:** 기존 계정에 별도 D1 `pangramon-next-stage`를 생성하고 `schema.sql`의 테이블을 적용했습니다. 두 Wrangler 설정에는 이 DB의 ID만 연결돼 있습니다. 운영 DB·시트는 공유하지 않습니다.
 2. **자동:** 배포 스크립트가 테스트용 KV namespace `pangramon-next-stage-media`를 조회하고 없으면 직접 만듭니다. 같은 ID를 두 Worker의 `MEDIA` 바인딩에 적용합니다. 운영 Worker나 기존 저장소를 공유하지 않습니다. 계정에서 KV 활성화나 결제 설정을 요구하면 실행이 중단됩니다.
-3. **대기:** 새 D1에 `admin_login_attempts` 테이블을 추가합니다 (`schema.sql` 재적용 가능). 기존 데이터는 그대로 유지됩니다.
+3. **완료:** 새 D1에 `admin_login_attempts` 테이블을 추가했습니다. 기존 접수 데이터는 그대로 유지됩니다.
 4. 새 어드민 Worker에 로그인 이메일, 비밀번호 해시, 세션 서명키를 **비밀 설정**으로 등록합니다. 관리자 로그인은 별도 Worker URL에서만 허용합니다.
 5. `npm ci`, `npm test`, `npm run build` 후 `npx wrangler deploy -c wrangler.admin.jsonc`와 `npx wrangler deploy -c wrangler.jsonc`로 **새 Worker 두 개에만** 배포합니다. 검토용 빌드는 `VITE_INTAKE_ENABLED=true`, `VITE_STAGE_DEMO=true`로 만들고 새 클라이언트 Worker는 `INTAKE_ENABLED=true`, `STAGE_TEST_ONLY=true`로 배포합니다. 이름이 `테스트`로 시작하고 `0100000XXXX` 형식의 가상 번호인 접수만 새 D1에 저장합니다.
 6. 새 어드민 로그인과 콘텐츠·회차 기능을 확인하고, 운영 URL과 운영 시트에는 변화가 없는지 검증합니다.
 
-R2와 Zero Trust는 사용하지 않습니다. 배포 스크립트가 새 Workers KV 저장소를 생성·확인하고 두 Worker에 동일한 namespace ID를 `MEDIA` 이름으로 바인딩하면 이미지 업로드가 활성화됩니다. 배포 전 로컬 설정에는 바인딩이 없어 업로드가 비활성입니다. JPG·PNG·WebP, 최대 5MB 파일을 저장하며 게시마다 새 키를 써서 이전 이미지를 덮어쓰지 않습니다. 기존 이미지 정리 정책은 운영 전에 확정해야 합니다. 메일 알림은 발송 설정 전에는 대기합니다.
+R2와 Zero Trust는 사용하지 않습니다. 배포 스크립트가 새 Workers KV 저장소를 생성·확인하고 두 Worker에 동일한 namespace ID를 `MEDIA` 이름으로 바인딩합니다. JPG·PNG·WebP·GIF 파일을 장당 최대 5MB, 배너별 최대 5장까지 등록합니다. 두 장 이상 게시하면 1.5초 간격으로 왼쪽에서 오른쪽으로 계속 순환합니다. 파일마다 새 키를 써서 이전 이미지를 덮어쓰지 않습니다. 기존 이미지 정리 정책은 운영 전에 확정해야 합니다. 메일 알림은 발송 설정 전에는 대기합니다.
 
 접수 알림을 실제로 보내려면 새 Cloudflare 계정의 Email Sending용 도메인과 발신 주소를 준비하고, 기존 운영 알림의 두 수신 주소를 검증합니다. 새 Worker에만 `send_email` 바인딩 이름 `EMAIL`, 발신 주소 `EMAIL_FROM`, 기존 주 수신처 `EMAIL_TO`, 추가 수신처 `EMAIL_BCC`를 설정하세요. 발송 설정이 없으면 알림은 대기로 유지됩니다. 발송 오류는 접수를 취소하지 않고 실패 상태로 남깁니다. 관리자가 원인을 확인한 뒤 **총 3회까지 수동 재시도**할 수 있습니다. 보호자 연락처와 문의 내용은 이메일 본문에 넣지 않습니다.
 
-Cloudflare CLI 인증은 아직 연결되지 않았습니다. 실제 URL은 배포 후 확인합니다.
+로컬 실행 환경에는 Cloudflare CLI 인증이 없습니다. 격리된 테스트 배포는 저장소의 GitHub Actions에서 수행합니다.
 
 ### 격리된 테스트 배포
 
