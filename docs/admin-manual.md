@@ -15,23 +15,36 @@
 4. **임시저장**은 편집 내용만 보관하고, **게시**는 홈페이지에 반영합니다. **비공개**는 게시 중인 내용을 홈페이지에서 내립니다.
 5. 테스트 홈페이지의 해당 화면을 **새로고침**해 결과를 확인합니다. 게시 시작·종료를 입력했다면 그 기간 안에만 보입니다.
 
+### 운영자 검토 순서 (약 10분)
+
+원래 게시된 문구·사진이 있으면 먼저 내용을 기록하고, 검토 후 다시 게시해 주세요. 테스트 종료 시 화면에 남길 최종 콘텐츠를 확인합니다.
+
+- [ ] **로그인:** 어드민 로그인 후 대시보드와 왼쪽 메뉴가 열리는지 확인합니다.
+- [ ] **문구 반영:** 콘텐츠 관리 → 홈 메인 문구를 임시저장해 홈페이지가 그대로인지 확인합니다. 이어서 게시하고 [홈](https://pangramon-client-next-stage.syk96548658.workers.dev/#U01)을 새로고침해 큰 제목이 바뀌는지 확인합니다.
+- [ ] **배너 순환:** 콘텐츠 관리 → 홈 대표 사진에 테스트용 사진 2장 이상을 올리고 순서를 바꾼 뒤 게시합니다. 홈에서 약 1.5초 간격으로 왼쪽에서 오른쪽으로 움직이고 마지막에서 첫 장으로 끊김 없이 이어지는지 확인합니다. GIF를 쓴다면 재생도 확인합니다.
+- [ ] **신청 연동:** [상담 신청](https://pangramon-client-next-stage.syk96548658.workers.dev/#U11)에서 화면의 가상 정보로 접수합니다. 접수번호를 어드민 **신청 관리**에서 검색해 담당자·상태를 저장하고, 홈페이지 **접수 상태 조회**에서 같은 상태가 보이는지 확인합니다.
+- [ ] **일정 반영:** 어드민 **일정 관리**에서 미래 회차를 비공개로 저장했다가 공개해 [레벨테스트 신청](https://pangramon-client-next-stage.syk96548658.workers.dev/#U12) 또는 [설명회 신청](https://pangramon-client-next-stage.syk96548658.workers.dev/#U13)에 나타나는지 확인합니다. 테스트 후 공개 여부를 다시 확인합니다.
+- [ ] **검토 결과 전달:** 문제를 찾으면 `어드민 메뉴 / 수정 항목 / 고객 화면 URL / 기대 결과 / 실제 결과 / 접수번호(해당 시)`를 적어 전달합니다. 실제 개인정보는 넣지 않습니다.
+
 ## 2. 어디를 수정하면 어디가 바뀌나요?
 
-| 어드민 메뉴 → 선택 항목 | 홈페이지에서 확인할 화면 | 바뀌는 부분 | 바뀌지 않는 부분 |
-| --- | --- | --- | --- |
-| 콘텐츠 관리 → 홈·소개 → **홈 메인 문구** | [홈](https://pangramon-client-next-stage.syk96548658.workers.dev/#U01) | 첫 화면의 큰 제목 | 그 아래 설명 문장·버튼 문구 |
-| 콘텐츠 관리 → 홈·소개 → **홈 대표 사진** | [홈](https://pangramon-client-next-stage.syk96548658.workers.dev/#U01) | 큰 제목 옆 대표 사진. 게시한 2~5장이 자동 순환 | 큰 제목 문구 |
-| 콘텐츠 관리 → 홈·소개 → **학원 소개** | [학원 소개](https://pangramon-client-next-stage.syk96548658.workers.dev/#U02) | 상단 소개 문단 | 고정된 소제목과 아래 안내 문장 |
-| 콘텐츠 관리 → 교육 과정 → **Kinder·Seed·Sprout·Branch·Forest·Sky Castle 과정** | [홈 과정 카드](https://pangramon-client-next-stage.syk96548658.workers.dev/#U01), [전체 과정](https://pangramon-client-next-stage.syk96548658.workers.dev/#U03), [우리 아이 과정 찾기](https://pangramon-client-next-stage.syk96548658.workers.dev/#U04), [과정 상세](https://pangramon-client-next-stage.syk96548658.workers.dev/#U05) | 해당 과정의 소개 설명 | 과정 이름·학년 기준·단계·상세 활동 |
-| 콘텐츠 관리 → 교육 과정 → **과정 안내 배너 문구** | [과정 상세](https://pangramon-client-next-stage.syk96548658.workers.dev/#U05) 아래 ‘등록 전에 확인할 내용’ | 비용 안내 아래 문단 | 수강료 표의 고정 표시·신청 버튼 |
-| 콘텐츠 관리 → 교육 과정 → **과정 안내 배너 사진** | [과정 상세](https://pangramon-client-next-stage.syk96548658.workers.dev/#U05) 아래 ‘등록 전에 확인할 내용’ | 안내 영역 위 사진. 2~5장 자동 순환 | 안내 문구 |
-| 콘텐츠 관리 → FAQ·오시는 길 → **FAQ** | [소식·FAQ의 FAQ 화면](https://pangramon-client-next-stage.syk96548658.workers.dev/#U10) | 질문과 답변 목록 | ‘오시는 길’ 문단 |
-| 콘텐츠 관리 → FAQ·오시는 길 → **오시는 길** | [FAQ 화면](https://pangramon-client-next-stage.syk96548658.workers.dev/#U10) 아래 ‘오시는 길’ | 위치·상담 시간 안내 문단 | 푸터의 전화·이메일·카카오톡·블로그 링크 |
-| 콘텐츠 관리 → 소식·모집 → **새 소식 작성 / 기존 소식** | [학원 소식](https://pangramon-client-next-stage.syk96548658.workers.dev/#U09) | 게시 카드의 제목·본문, 유형(모집/안내) | 신청 페이지의 기본 문구 |
-| 일정 관리 → **레벨테스트 회차** | [레벨테스트 신청](https://pangramon-client-next-stage.syk96548658.workers.dev/#U12) | 공개된 향후 회차의 일시·잔여석·마감 | 이미 접수된 신청의 확정 상태 |
-| 일정 관리 → **설명회 회차** | [설명회 신청](https://pangramon-client-next-stage.syk96548658.workers.dev/#U13) | 공개된 향후 회차의 일시·잔여석·마감 | 이미 접수된 신청의 확정 상태 |
-| 신청 관리 → **처리 상태** | [보호자 접수 상태 조회](https://pangramon-client-next-stage.syk96548658.workers.dev/#U15) | 해당 접수번호의 상태 조회 결과 | 홈페이지의 일반 콘텐츠 |
-| 변경·취소 요청 → **승인/반려** | 회차를 신청한 보호자의 [접수 상태 조회](https://pangramon-client-next-stage.syk96548658.workers.dev/#U15) | 승인한 회차 또는 취소 처리·요청 대기 여부 | 다른 신청 건의 회차 |
+| 어드민 메뉴 → 선택 항목 | 홈페이지에서 확인할 화면 | 바뀌는 부분 |
+| --- | --- | --- |
+| 콘텐츠 관리 → 홈·소개 → **홈 메인 문구** | [홈](https://pangramon-client-next-stage.syk96548658.workers.dev/#U01) | 첫 화면의 큰 제목 |
+| 콘텐츠 관리 → 홈·소개 → **홈 대표 사진** | [홈](https://pangramon-client-next-stage.syk96548658.workers.dev/#U01) | 큰 제목 옆 대표 사진. 게시한 2~5장이 자동 순환 |
+| 콘텐츠 관리 → 홈·소개 → **학원 소개** | [학원 소개](https://pangramon-client-next-stage.syk96548658.workers.dev/#U02) | 상단 소개 문단 |
+| 콘텐츠 관리 → 교육 과정 → **Kinder·Seed·Sprout·Branch·Forest·Sky Castle 과정** | [홈 과정 카드](https://pangramon-client-next-stage.syk96548658.workers.dev/#U01), [전체 과정](https://pangramon-client-next-stage.syk96548658.workers.dev/#U03), [우리 아이 과정 찾기](https://pangramon-client-next-stage.syk96548658.workers.dev/#U04), [과정 상세](https://pangramon-client-next-stage.syk96548658.workers.dev/#U05) | 해당 과정의 소개 설명 |
+| 콘텐츠 관리 → 교육 과정 → **과정 안내 배너 문구** | [과정 상세](https://pangramon-client-next-stage.syk96548658.workers.dev/#U05) 아래 ‘등록 전에 확인할 내용’ | 비용 안내 아래 문단 |
+| 콘텐츠 관리 → 교육 과정 → **과정 안내 배너 사진** | [과정 상세](https://pangramon-client-next-stage.syk96548658.workers.dev/#U05) 아래 ‘등록 전에 확인할 내용’ | 안내 영역 위 사진. 2~5장 자동 순환 |
+| 콘텐츠 관리 → FAQ·오시는 길 → **FAQ** | [소식·FAQ의 FAQ 화면](https://pangramon-client-next-stage.syk96548658.workers.dev/#U10) | 질문과 답변 목록 |
+| 콘텐츠 관리 → FAQ·오시는 길 → **오시는 길** | [FAQ 화면](https://pangramon-client-next-stage.syk96548658.workers.dev/#U10) 아래 ‘오시는 길’ | 위치·상담 시간 안내 문단 |
+| 콘텐츠 관리 → 소식·모집 → **새 소식 작성 / 기존 소식** | [학원 소식](https://pangramon-client-next-stage.syk96548658.workers.dev/#U09) | 게시 카드의 제목·본문, 유형(모집/안내) |
+| 일정 관리 → **레벨테스트 회차** | [레벨테스트 신청](https://pangramon-client-next-stage.syk96548658.workers.dev/#U12) | 공개된 향후 회차의 일시·잔여석·마감 |
+| 일정 관리 → **설명회 회차** | [설명회 신청](https://pangramon-client-next-stage.syk96548658.workers.dev/#U13) | 공개된 향후 회차의 일시·잔여석·마감 |
+| 신청 관리 → **처리 상태** | [보호자 접수 상태 조회](https://pangramon-client-next-stage.syk96548658.workers.dev/#U15) | 해당 접수번호의 상태 조회 결과 |
+| 변경·취소 요청 → **승인/반려** | 회차를 신청한 보호자의 [접수 상태 조회](https://pangramon-client-next-stage.syk96548658.workers.dev/#U15) | 승인한 회차 또는 취소 처리·요청 대기 여부 |
+
+> **현재 수정 대상이 아닌 부분:** 홈 제목 아래 설명·버튼, 과정 이름·대상 학년·단계·활동, 수강료 표, 고객센터 푸터 링크, 신청 화면의 기본 안내 문구. 이 항목은 별도 개발이 필요합니다.
 
 **메뉴 이름과 실제 화면의 관계:** 홈페이지 상단의 ‘소식·FAQ’를 누르면 소식과 FAQ를 둘러볼 수 있습니다. 표의 링크를 누르면 해당 화면을 바로 확인할 수 있습니다. 콘텐츠 편집기의 **제목**은 대부분 관리자 목록에서 항목을 구분하는 이름입니다. 고객 화면의 고정 제목까지 함께 바꾸는 기능은 소식 카드의 제목을 제외하고 제공되지 않습니다.
 
