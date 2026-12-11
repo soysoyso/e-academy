@@ -1,6 +1,6 @@
 # PANGRAMON 차기 버전 — 독립 개발 브랜치
 
-**관리자용:** [처음 사용하는 사람을 위한 어드민 매뉴얼](docs/admin-manual.md) — 메뉴별 홈페이지 반영 위치와 배너·신청 처리 방법.
+**관리자용:** [스크린샷 HTML 매뉴얼](https://pangramon-client-next-stage.syk96548658.workers.dev/admin-manual.html) · [텍스트 매뉴얼](docs/admin-manual.md) — 메뉴별 고객 화면과 사용 방법.
 
 이 브랜치는 현재 사용 중인 `pangramon-academy.pages.dev`와 운영 Google Sheet, Apps Script, 접수 Worker를 변경하지 않습니다. 클라이언트 B안의 화면과 문의 채널을 기반으로, 새 Cloudflare Worker와 **새 D1**에서 신청·일정·콘텐츠·어드민을 연결합니다. 기존 운영 데이터를 새 DB로 자동 복사하거나 공유하지 않습니다.
 

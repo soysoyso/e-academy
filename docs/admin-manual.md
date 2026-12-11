@@ -1,5 +1,7 @@
 # PANGRAMON 별도 개발 버전 관리자 매뉴얼
 
+> [실제 화면 스크린샷이 들어간 HTML 매뉴얼 열기](https://pangramon-client-next-stage.syk96548658.workers.dev/admin-manual.html)
+
 **대상:** 처음 어드민을 사용하는 학원 관리자  
 **범위:** 검토용 개발 버전. 운영 홈페이지와 Google Sheet에는 반영되지 않습니다.  
 **관리자:** [테스트 어드민 열기](https://pangramon-admin-next-stage.syk96548658.workers.dev/admin)  
