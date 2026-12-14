@@ -44,12 +44,22 @@ assert.match(id, /^PA-/);
 
 const signedIn = await request(admin, '/api/admin/login', 'POST', { email, password });
 assert.equal(signedIn.response.status, 200, `어드민 로그인: ${signedIn.response.status} ${JSON.stringify(signedIn.data)}`);
-const cookie = signedIn.response.headers.get('set-cookie')?.split(';')[0];
+let cookie = signedIn.response.headers.get('set-cookie')?.split(';')[0];
 assert.ok(cookie?.startsWith('pangramon_admin='), '로그인 쿠키');
+async function withAdminSession(action){
+  for(let attempt=0;attempt<6;attempt++){
+    const result=await action(cookie);
+    if((result.response||result).status!==401)return result;
+    await new Promise(resolve=>setTimeout(resolve,1000));
+    const login=await request(admin,'/api/admin/login','POST',{email,password});
+    if(login.response.status===200)cookie=login.response.headers.get('set-cookie')?.split(';')[0];
+  }
+  throw Error('배포 직후 어드민 인증이 안정되지 않았습니다.');
+}
 const expectEmail=!!(process.env.STAGE_EMAIL_FROM&&process.env.STAGE_EMAIL_TO&&process.env.STAGE_EMAIL_BCC);
 let notice;
 for(let attempt=0;attempt<(expectEmail?12:1);attempt++){
-  const overview=await request(admin,'/api/admin/overview','GET',undefined,cookie);
+  const overview=await withAdminSession(session=>request(admin,'/api/admin/overview','GET',undefined,session));
   assert.equal(overview.response.status,200,'알림 내역 조회');
   assert.equal(overview.data?.capabilities?.email,expectEmail,'메일 바인딩 준비 상태');
   notice=overview.data?.alerts?.find(job=>job.application_id===id);
@@ -59,17 +69,17 @@ for(let attempt=0;attempt<(expectEmail?12:1);attempt++){
 assert.ok(notice,'테스트 신청의 알림 작업');
 assert.equal(notice.status,expectEmail?'성공':'대기','개발 알림 발송 상태');
 const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLttAAAAABJRU5ErkJggg==', 'base64');
-const uploaded = await fetch(admin + '/api/admin/assets', {
+const uploaded = await withAdminSession(session=>fetch(admin + '/api/admin/assets', {
   method: 'PUT',
-  headers: { origin: admin, cookie, 'content-type': 'image/png' },
+  headers: { origin: admin, cookie:session, 'content-type': 'image/png' },
   body: pixel,
-});
+}));
 assert.equal(uploaded.status, 201, `어드민 이미지 업로드: ${uploaded.status}`);
 assert.match((await uploaded.json()).url, /^\/media\/[\w-]+\.png$/);
 const gif = Buffer.from('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==', 'base64');
-const gifUpload = await fetch(admin + '/api/admin/assets', {
-  method: 'PUT', headers: { origin: admin, cookie, 'content-type': 'image/gif' }, body: gif,
-});
+const gifUpload = await withAdminSession(session=>fetch(admin + '/api/admin/assets', {
+  method: 'PUT', headers: { origin: admin, cookie:session, 'content-type': 'image/gif' }, body: gif,
+}));
 assert.equal(gifUpload.status, 201, '어드민 GIF 업로드');
 const gifPath = (await gifUpload.json()).url;
 assert.match(gifPath, /^\/media\/[\w-]+\.gif$/);
@@ -82,10 +92,10 @@ for (let attempt = 0; attempt < 30; attempt++) {
 const gifError = gifDelivery.status === 200 ? '' : (await gifDelivery.text()).slice(0, 160);
 assert.equal(gifDelivery.status, 200, `고객 화면 GIF 제공: ${gifDelivery.status} ${gifError}`);
 assert.equal(gifDelivery.headers.get('content-type'), 'image/gif', '고객 화면 GIF 형식');
-const listed = await request(admin, `/api/admin/applications?q=${encodeURIComponent(id)}`, 'GET', undefined, cookie);
+const listed = await withAdminSession(session=>request(admin, `/api/admin/applications?q=${encodeURIComponent(id)}`, 'GET', undefined, session));
 assert.equal(listed.response.status, 200, '관리자 신청 목록');
 assert.equal(listed.data?.applications?.[0]?.id, id, '클라이언트 신청이 관리자에게 표시');
-const changed = await request(admin, `/api/admin/applications/${id}`, 'PUT', { status: '확인중', assignee: '테스트 관리자', version: 0 }, cookie);
+const changed = await withAdminSession(session=>request(admin, `/api/admin/applications/${id}`, 'PUT', { status: '확인중', assignee: '테스트 관리자', version: 0 }, session));
 assert.equal(changed.response.status, 200, '관리자 접수 상태 변경');
 const lookup = await request(client, '/api/lookup', 'POST', { id, phone });
 assert.equal(lookup.response.status, 200, '클라이언트 접수 조회');
