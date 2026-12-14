@@ -5,6 +5,7 @@ import {resolve} from 'node:path';
 
 const root=resolve(import.meta.dirname,'..');
 const expected={client:'pangramon-client-next-stage',admin:'pangramon-admin-next-stage'};
+const stageAdminUrl='https://pangramon-admin-next-stage.syk96548658.workers.dev/admin';
 const required=['CLOUDFLARE_API_TOKEN','CLOUDFLARE_ACCOUNT_ID','ADMIN_LOGIN_EMAIL'];
 const missing=required.filter(key=>!process.env[key]);
 if(!process.env.ADMIN_PASSWORD&&!process.env.ADMIN_PASSWORD_HASH)missing.push('ADMIN_PASSWORD');
@@ -12,6 +13,14 @@ if(missing.length){console.error('배포 설정 누락: '+missing.join(', '));pr
 if(process.env.CLOUDFLARE_ACCOUNT_ID!=='647c16c8abe3e426cd9b58dd89d965e6'){console.error('Cloudflare 계정이 확인된 테스트 대상과 다릅니다.');process.exit(1)}
 if(process.env.ADMIN_PASSWORD&&process.env.ADMIN_PASSWORD.length<16){console.error('관리자 비밀번호는 16자 이상이어야 합니다.');process.exit(1)}
 if(!process.env.ADMIN_PASSWORD&&(!process.env.ADMIN_SESSION_SECRET||process.env.ADMIN_SESSION_SECRET.length<32||!/^\d{6,7}:[a-f0-9]{32,}:[a-f0-9]{64}$/i.test(process.env.ADMIN_PASSWORD_HASH))){console.error('관리자 비밀 설정 형식이 맞지 않습니다.');process.exit(1)}
+const mailKeys=['STAGE_EMAIL_FROM','STAGE_EMAIL_TO','STAGE_EMAIL_BCC'];
+const configured=mailKeys.filter(key=>!!process.env[key]);
+if(configured.length!==0&&configured.length!==mailKeys.length){console.error('개발 알림은 발신 주소와 수신 주소 두 개를 모두 설정해야 합니다.');process.exit(1)}
+const mailEnabled=configured.length===mailKeys.length;
+if(mailEnabled){
+  const valid=value=>/^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(value);
+  if(!mailKeys.every(key=>valid(process.env[key]))||process.env.STAGE_EMAIL_TO.toLowerCase()===process.env.STAGE_EMAIL_BCC.toLowerCase()){console.error('개발 알림 주소의 형식과 중복 여부를 확인해 주세요.');process.exit(1)}
+}
 const suffix=randomUUID(),files=[];
 const run=(command,args,extraEnv={})=>{
   const child=spawnSync(command,args,{cwd:root,stdio:'inherit',env:{...process.env,...extraEnv}});
@@ -50,6 +59,8 @@ try{
     const config=JSON.parse(await readFile(resolve(root,file),'utf8'));
     if(config.name!==expected[surface]||config.vars?.SURFACE!==surface||config.d1_databases?.[0]?.database_name!=='pangramon-next-stage'||config.d1_databases[0].database_id!=='0e16dd90-9cec-4b4c-a2a4-dcb07cc44004')throw Error('배포 대상이 예상한 테스트 환경과 다릅니다.');
     config.kv_namespaces=[{binding:'MEDIA',id:stageKvId}];
+    config.vars.EMAIL_ADMIN_URL=stageAdminUrl;
+    if(mailEnabled)config.send_email=[{name:'EMAIL',allowed_destination_addresses:[process.env.STAGE_EMAIL_TO,process.env.STAGE_EMAIL_BCC]}];
     const generated=resolve(root,`.stage-deploy-${surface}-${suffix}.jsonc`);
     await writeFile(generated,JSON.stringify(config,null,2),{mode:0o600});files.push(generated);configs[surface]=generated;
   }
@@ -57,10 +68,13 @@ try{
   const salt=randomBytes(16),iterations=100000;
   const passwordHash=process.env.ADMIN_PASSWORD?`${iterations}:${salt.toString('hex')}:${pbkdf2Sync(process.env.ADMIN_PASSWORD,salt,iterations,32,'sha256').toString('hex')}`:process.env.ADMIN_PASSWORD_HASH;
   const sessionSecret=process.env.ADMIN_PASSWORD?randomBytes(32).toString('base64url'):process.env.ADMIN_SESSION_SECRET;
-  await writeFile(secrets,JSON.stringify({ADMIN_LOGIN_EMAIL:process.env.ADMIN_LOGIN_EMAIL,ADMIN_PASSWORD_HASH:passwordHash,ADMIN_SESSION_SECRET:sessionSecret}),{mode:0o600});files.push(secrets);
+  const emailSecrets=mailEnabled?{EMAIL_FROM:process.env.STAGE_EMAIL_FROM,EMAIL_TO:process.env.STAGE_EMAIL_TO,EMAIL_BCC:process.env.STAGE_EMAIL_BCC}:{};
+  await writeFile(secrets,JSON.stringify({ADMIN_LOGIN_EMAIL:process.env.ADMIN_LOGIN_EMAIL,ADMIN_PASSWORD_HASH:passwordHash,ADMIN_SESSION_SECRET:sessionSecret,...emailSecrets}),{mode:0o600});files.push(secrets);
+  let clientSecrets;
+  if(mailEnabled){clientSecrets=resolve(root,`.stage-client-email-${suffix}.json`);await writeFile(clientSecrets,JSON.stringify(emailSecrets),{mode:0o600});files.push(clientSecrets)}
   run('npx',['wrangler','d1','execute','pangramon-next-stage','--remote','--file=./schema.sql','--yes','--config',configs.admin]);
   run('npx',['wrangler','deploy','--config',configs.admin,'--secrets-file',secrets]);
-  run('npx',['wrangler','deploy','--config',configs.client]);
+  run('npx',['wrangler','deploy','--config',configs.client,...(clientSecrets?['--secrets-file',clientSecrets]:[])]);
   console.log('테스트 Worker 두 개의 배포 명령이 끝났습니다. 출력된 주소와 실제 로그인·게시 반영을 확인하세요.');
 }catch(error){console.error('테스트 배포 중단:',error.message);process.exitCode=1}
 finally{await Promise.all(files.map(file=>rm(file,{force:true})))}

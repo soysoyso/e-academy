@@ -54,14 +54,20 @@ const roleFor=(email,env)=>{
   }catch{return null}
 };
 const sameOrigin=request=>{const origin=request.headers.get('origin');return origin===new URL(request.url).origin};
+const emailReady=env=>!!(env.EMAIL&&env.EMAIL_FROM&&env.EMAIL_TO&&env.EMAIL_BCC&&env.EMAIL_ADMIN_URL);
+const intakeMail=(env,id,type)=>({
+  to:env.EMAIL_TO,bcc:env.EMAIL_BCC,from:env.EMAIL_FROM,
+  subject:`[PANGRAMON 개발] ${type} 신청 접수`,
+  text:`개발 환경에 새 ${type} 신청이 접수되었습니다.\n\n접수번호: ${id}\n신청 유형: ${type}\n\n관리자 화면: ${env.EMAIL_ADMIN_URL}\n로그인 후 신청 관리에서 접수번호로 검색해 주세요.\n\n이 메일은 개발 환경의 가상 신청 알림입니다. 실제 보호자 정보는 관리자 화면에서만 확인해 주세요.`
+});
 async function audit(db,actor,action,target,before,after){await db.prepare('INSERT INTO audit_log(actor,action,target,before_json,after_json) VALUES(?,?,?,?,?)').bind(actor,action,target,JSON.stringify(before),JSON.stringify(after)).run()}
 async function sendIntakeNotice(env,id,type){
-  if(!env.EMAIL||!env.EMAIL_FROM||!env.EMAIL_TO)return;
+  if(!emailReady(env))return;
   const db=env.DB;
   const claimed=await db.prepare("UPDATE notification_jobs SET status='발송중',attempts=attempts+1 WHERE application_id=? AND status='대기'").bind(id).run();
   if(claimed.meta.changes!==1)return;
   try{
-    await env.EMAIL.send({to:env.EMAIL_TO,bcc:env.EMAIL_BCC||undefined,from:env.EMAIL_FROM,subject:`[PANGRAMON] ${type} 신청 접수`,text:`새 신청이 접수되었습니다.\n접수번호: ${id}\n신청 유형: ${type}\n보호자 정보는 관리자 화면에서 확인해 주세요.`});
+    await env.EMAIL.send(intakeMail(env,id,type));
     await db.prepare("UPDATE notification_jobs SET status='성공' WHERE application_id=? AND status='발송중'").bind(id).run();
   }catch(error){
     await db.prepare("UPDATE notification_jobs SET status='실패',error=? WHERE application_id=? AND status='발송중'").bind(String(error?.code||'SEND_FAILED').slice(0,80),id).run();
@@ -190,7 +196,7 @@ export default {async fetch(request,env,ctx){
         role==='owner'?db.prepare('SELECT id,actor,action,target,created_at FROM audit_log ORDER BY id DESC LIMIT 100').all():{results:[]},
         role==='editor'?{results:[]}:db.prepare("SELECT c.*,a.name,a.type,a.slot_id,a.status AS application_status FROM change_requests c JOIN applications a ON a.id=c.application_id WHERE c.status='대기' ORDER BY c.created_at DESC LIMIT 100").all()
       ]);
-      return json({role,capabilities:{media:!!env.MEDIA,email:!!(env.EMAIL&&env.EMAIL_FROM&&env.EMAIL_TO)},applications:apps.results,slots:slots.results,content:content.results,alerts:alerts.results,audit:auditRows.results,changes:changes.results});
+      return json({role,capabilities:{media:!!env.MEDIA,email:emailReady(env)},applications:apps.results,slots:slots.results,content:content.results,alerts:alerts.results,audit:auditRows.results,changes:changes.results});
     }
     if(path==='/api/admin/applications'&&request.method==='GET'){
       if(role==='editor')return bad('해당 업무 권한이 없습니다.',403);
@@ -209,17 +215,19 @@ export default {async fetch(request,env,ctx){
       ]);
       return json({applications:rows.results,total:count.total,page,pageSize:50});
     }
-    if(/^\/api\/admin\/alerts\/\d+\/retry$/.test(path)&&request.method==='PUT'){
-      if(!env.EMAIL||!env.EMAIL_FROM||!env.EMAIL_TO||!ctx?.waitUntil)return bad('이메일 발송 설정을 확인해 주세요.',503);
+    if(/^\/api\/admin\/alerts\/\d+\/(send|retry)$/.test(path)&&request.method==='PUT'){
+      if(!emailReady(env)||!ctx?.waitUntil)return bad('이메일 발송 설정을 확인해 주세요.',503);
+      const action=path.split('/')[5];
       const jobId=Number(path.split('/')[4]);
       const job=await db.prepare('SELECT n.id,n.application_id,n.status,n.attempts,a.type FROM notification_jobs n JOIN applications a ON a.id=n.application_id WHERE n.id=?').bind(jobId).first();
       if(!job)return bad('알림 작업을 찾을 수 없습니다.',404);
-      if(job.status!=='실패'||job.attempts>=3)return bad('실패한 알림만 총 3회까지 재시도할 수 있습니다.',409);
-      const result=await db.prepare("UPDATE notification_jobs SET status='대기',error=NULL WHERE id=? AND status='실패' AND attempts<3").bind(jobId).run();
+      if(action==='send'&&(job.status!=='대기'||job.attempts!==0))return bad('처음 발송 대기 중인 알림만 보낼 수 있습니다.',409);
+      if(action==='retry'&&(job.status!=='실패'||job.attempts>=3))return bad('실패한 알림만 총 3회까지 재시도할 수 있습니다.',409);
+      const result=await db.prepare(`UPDATE notification_jobs SET status='발송중',attempts=attempts+1,error=NULL WHERE id=? AND status=? AND attempts=?`).bind(jobId,job.status,job.attempts).run();
       if(result.meta.changes!==1)return bad('다른 관리자가 먼저 처리했습니다.',409);
-      await audit(db,actor,'알림 재시도',job.application_id,{status:job.status,attempts:job.attempts},{status:'대기'});
-      ctx.waitUntil(sendIntakeNotice(env,job.application_id,job.type));
-      return json({ok:true,status:'대기'},202);
+      await audit(db,actor,action==='send'?'대기 알림 발송':'알림 재시도',job.application_id,{status:job.status,attempts:job.attempts},{status:'발송중',attempts:job.attempts+1});
+      ctx.waitUntil((async()=>{try{await env.EMAIL.send(intakeMail(env,job.application_id,job.type));await db.prepare("UPDATE notification_jobs SET status='성공' WHERE id=? AND status='발송중'").bind(jobId).run()}catch(error){await db.prepare("UPDATE notification_jobs SET status='실패',error=? WHERE id=? AND status='발송중'").bind(String(error?.code||'SEND_FAILED').slice(0,80),jobId).run()}})());
+      return json({ok:true,status:'발송중'},202);
     }
     if(path.startsWith('/api/admin/applications/')&&request.method==='GET'){
       const id=decodeURIComponent(path.split('/').at(-1));

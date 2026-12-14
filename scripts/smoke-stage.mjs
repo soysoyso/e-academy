@@ -46,6 +46,18 @@ const signedIn = await request(admin, '/api/admin/login', 'POST', { email, passw
 assert.equal(signedIn.response.status, 200, `어드민 로그인: ${signedIn.response.status} ${JSON.stringify(signedIn.data)}`);
 const cookie = signedIn.response.headers.get('set-cookie')?.split(';')[0];
 assert.ok(cookie?.startsWith('pangramon_admin='), '로그인 쿠키');
+const expectEmail=!!(process.env.STAGE_EMAIL_FROM&&process.env.STAGE_EMAIL_TO&&process.env.STAGE_EMAIL_BCC);
+let notice;
+for(let attempt=0;attempt<(expectEmail?12:1);attempt++){
+  const overview=await request(admin,'/api/admin/overview','GET',undefined,cookie);
+  assert.equal(overview.response.status,200,'알림 내역 조회');
+  assert.equal(overview.data?.capabilities?.email,expectEmail,'메일 바인딩 준비 상태');
+  notice=overview.data?.alerts?.find(job=>job.application_id===id);
+  if(!expectEmail||notice?.status==='성공'||notice?.status==='실패')break;
+  await new Promise(resolve=>setTimeout(resolve,1000));
+}
+assert.ok(notice,'테스트 신청의 알림 작업');
+assert.equal(notice.status,expectEmail?'성공':'대기','개발 알림 발송 상태');
 const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLttAAAAABJRU5ErkJggg==', 'base64');
 const uploaded = await fetch(admin + '/api/admin/assets', {
   method: 'PUT',

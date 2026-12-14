@@ -66,6 +66,7 @@ test('별도 D1에서 접수·어드민 처리·게시가 연결되고 인증 �
   const overview=await (await worker.fetch(req('/api/admin/overview','GET',null,true),env)).json();
   assert.equal(overview.applications[0].id,id);
   assert.equal(overview.alerts[0].status,'대기');
+  assert.equal(overview.capabilities.email,false);
   const editorOverview=await (await worker.fetch(new Request(origin+'/api/admin/overview',{headers:{'cf-access-jwt-assertion':contentToken}}),env)).json();
   assert.equal(editorOverview.role,'editor');
   assert.equal(editorOverview.applications.length,0);
@@ -81,7 +82,16 @@ test('별도 D1에서 접수·어드민 처리·게시가 연결되고 인증 �
   env.EMAIL_FROM='notice@example.test';
   env.EMAIL_TO='manager@example.test';
   env.EMAIL_BCC='academy@example.test';
+  env.EMAIL_ADMIN_URL='https://pangramon-admin-next-stage.example.test/admin';
   env.EMAIL={send:async message=>{outgoing=message;return {messageId:'test-1'}}};
+  const queuedId=overview.alerts[0].id;
+  const sendQueued=await worker.fetch(req('/api/admin/alerts/'+queuedId+'/send','PUT',{},true),env,{waitUntil:promise=>{delivery=promise}});
+  assert.equal(sendQueued.status,202);
+  assert.equal((await worker.fetch(req('/api/admin/alerts/'+queuedId+'/send','PUT',{},true),env,{waitUntil:promise=>{delivery=promise}})).status,409);
+  await delivery;
+  assert.match(outgoing.text,/관리자 화면: https:\/\/pangramon-admin-next-stage\.example\.test\/admin/);
+  assert.match(outgoing.subject,/개발/);
+  assert.equal((await (await worker.fetch(req('/api/admin/overview','GET',null,true),env)).json()).alerts[0].status,'성공');
   const notified=await worker.fetch(req('/api/applications','POST',{type:'상담',name:'추가 신청',phone:'010-1234-5679',grade:'2학년',consent:true}),env,{waitUntil:promise=>{delivery=promise}});
   assert.equal(notified.status,201);
   await delivery;
