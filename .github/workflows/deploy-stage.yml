@@ -26,6 +26,9 @@ jobs:
           STAGE_EMAIL_FROM: ${{ secrets.STAGE_EMAIL_FROM }}
           STAGE_EMAIL_TO: ${{ secrets.STAGE_EMAIL_TO }}
           STAGE_EMAIL_BCC: ${{ secrets.STAGE_EMAIL_BCC }}
+          STAGE_GMAIL_CLIENT_ID: ${{ secrets.STAGE_GMAIL_CLIENT_ID }}
+          STAGE_GMAIL_CLIENT_SECRET: ${{ secrets.STAGE_GMAIL_CLIENT_SECRET }}
+          STAGE_GMAIL_REFRESH_TOKEN: ${{ secrets.STAGE_GMAIL_REFRESH_TOKEN }}
         run: npm run deploy:stage
       - name: Verify isolated live intake and admin flow
         env:

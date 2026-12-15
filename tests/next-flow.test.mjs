@@ -99,6 +99,30 @@ test('별도 D1에서 접수·어드민 처리·게시가 연결되고 인증 �
   assert.equal(outgoing.bcc,'academy@example.test');
   assert.equal(outgoing.text.includes('01012345679'),false);
   assert.equal((await (await worker.fetch(req('/api/admin/overview','GET',null,true),env)).json()).alerts[0].status,'성공');
+  const keyFetch=globalThis.fetch;
+  let gmailMime='';
+  env.GMAIL_CLIENT_ID='test-client';env.GMAIL_CLIENT_SECRET='test-secret';env.GMAIL_REFRESH_TOKEN='test-refresh';
+  globalThis.fetch=async(input,options)=>{
+    if(input==='https://oauth2.googleapis.com/token'){
+      assert.equal(new URLSearchParams(options.body).get('grant_type'),'refresh_token');
+      return new Response(JSON.stringify({access_token:'mock-access'}),{status:200});
+    }
+    if(input==='https://gmail.googleapis.com/gmail/v1/users/me/messages/send'){
+      assert.equal(options.headers.authorization,'Bearer mock-access');
+      gmailMime=Buffer.from(JSON.parse(options.body).raw,'base64url').toString('utf8');
+      return new Response(JSON.stringify({id:'gmail-test-id'}),{status:200});
+    }
+    return keyFetch(input,options);
+  };
+  const gmailNotice=await worker.fetch(req('/api/applications','POST',{type:'상담',name:'Gmail 신청',phone:'010-1234-5681',grade:'2학년',consent:true}),env,{waitUntil:promise=>{delivery=promise}});
+  assert.equal(gmailNotice.status,201);await delivery;
+  assert.match(gmailMime,/From: notice@example\.test\r\nTo: manager@example\.test\r\nBcc: academy@example\.test/);
+  const gmailBody=Buffer.from(gmailMime.split('\r\n\r\n')[1].replace(/\s/g,''),'base64').toString('utf8');
+  assert.match(gmailBody,/관리자 화면: https:\/\/pangramon-admin-next-stage\.example\.test\/admin/);
+  assert.equal(gmailBody.includes('01012345681'),false);
+  assert.equal((await (await worker.fetch(req('/api/admin/overview','GET',null,true),env)).json()).alerts[0].status,'성공');
+  globalThis.fetch=keyFetch;
+  delete env.GMAIL_CLIENT_ID;delete env.GMAIL_CLIENT_SECRET;delete env.GMAIL_REFRESH_TOKEN;
   env.EMAIL={send:async()=>{throw Object.assign(Error('test'),{code:'TEMP_FAILURE'})}};
   const failed=await worker.fetch(req('/api/applications','POST',{type:'상담',name:'재시도 신청',phone:'010-1234-5680',grade:'2학년',consent:true}),env,{waitUntil:promise=>{delivery=promise}});
   assert.equal(failed.status,201);await delivery;

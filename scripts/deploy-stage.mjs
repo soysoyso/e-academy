@@ -17,9 +17,15 @@ const mailKeys=['STAGE_EMAIL_FROM','STAGE_EMAIL_TO','STAGE_EMAIL_BCC'];
 const configured=mailKeys.filter(key=>!!process.env[key]);
 if(configured.length!==0&&configured.length!==mailKeys.length){console.error('개발 알림은 발신 주소와 수신 주소 두 개를 모두 설정해야 합니다.');process.exit(1)}
 const mailEnabled=configured.length===mailKeys.length;
+const gmailKeys=['STAGE_GMAIL_CLIENT_ID','STAGE_GMAIL_CLIENT_SECRET','STAGE_GMAIL_REFRESH_TOKEN'];
+const gmailConfigured=gmailKeys.filter(key=>!!process.env[key]);
+if(gmailConfigured.length!==0&&gmailConfigured.length!==gmailKeys.length){console.error('Gmail API 설정은 Client ID, Client Secret, Refresh Token을 함께 등록해야 합니다.');process.exit(1)}
+const gmailEnabled=gmailConfigured.length===gmailKeys.length;
+if(gmailEnabled&&!mailEnabled){console.error('Gmail API 발송에도 발신·수신 주소 두 개가 필요합니다.');process.exit(1)}
 if(mailEnabled){
   const valid=value=>/^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(value);
   if(!mailKeys.every(key=>valid(process.env[key]))||process.env.STAGE_EMAIL_TO.toLowerCase()===process.env.STAGE_EMAIL_BCC.toLowerCase()){console.error('개발 알림 주소의 형식과 중복 여부를 확인해 주세요.');process.exit(1)}
+  if(!gmailEnabled&&process.env.STAGE_EMAIL_FROM.toLowerCase().endsWith('@gmail.com')){console.error('Gmail 발신 주소는 Cloudflare Email Sending에서 사용할 수 없습니다. Gmail API OAuth 설정을 완료해 주세요.');process.exit(1)}
 }
 const suffix=randomUUID(),files=[];
 const run=(command,args,extraEnv={})=>{
@@ -60,7 +66,7 @@ try{
     if(config.name!==expected[surface]||config.vars?.SURFACE!==surface||config.d1_databases?.[0]?.database_name!=='pangramon-next-stage'||config.d1_databases[0].database_id!=='0e16dd90-9cec-4b4c-a2a4-dcb07cc44004')throw Error('배포 대상이 예상한 테스트 환경과 다릅니다.');
     config.kv_namespaces=[{binding:'MEDIA',id:stageKvId}];
     config.vars.EMAIL_ADMIN_URL=stageAdminUrl;
-    if(mailEnabled)config.send_email=[{name:'EMAIL',allowed_destination_addresses:[process.env.STAGE_EMAIL_TO,process.env.STAGE_EMAIL_BCC]}];
+    if(mailEnabled&&!gmailEnabled)config.send_email=[{name:'EMAIL',allowed_destination_addresses:[process.env.STAGE_EMAIL_TO,process.env.STAGE_EMAIL_BCC]}];
     const generated=resolve(root,`.stage-deploy-${surface}-${suffix}.jsonc`);
     await writeFile(generated,JSON.stringify(config,null,2),{mode:0o600});files.push(generated);configs[surface]=generated;
   }
@@ -69,9 +75,11 @@ try{
   const passwordHash=process.env.ADMIN_PASSWORD?`${iterations}:${salt.toString('hex')}:${pbkdf2Sync(process.env.ADMIN_PASSWORD,salt,iterations,32,'sha256').toString('hex')}`:process.env.ADMIN_PASSWORD_HASH;
   const sessionSecret=process.env.ADMIN_PASSWORD?randomBytes(32).toString('base64url'):process.env.ADMIN_SESSION_SECRET;
   const emailSecrets=mailEnabled?{EMAIL_FROM:process.env.STAGE_EMAIL_FROM,EMAIL_TO:process.env.STAGE_EMAIL_TO,EMAIL_BCC:process.env.STAGE_EMAIL_BCC}:{};
-  await writeFile(secrets,JSON.stringify({ADMIN_LOGIN_EMAIL:process.env.ADMIN_LOGIN_EMAIL,ADMIN_PASSWORD_HASH:passwordHash,ADMIN_SESSION_SECRET:sessionSecret,...emailSecrets}),{mode:0o600});files.push(secrets);
+  const gmailSecrets=gmailEnabled?{GMAIL_CLIENT_ID:process.env.STAGE_GMAIL_CLIENT_ID,GMAIL_CLIENT_SECRET:process.env.STAGE_GMAIL_CLIENT_SECRET,GMAIL_REFRESH_TOKEN:process.env.STAGE_GMAIL_REFRESH_TOKEN}:{};
+  const deliverySecrets={...emailSecrets,...gmailSecrets};
+  await writeFile(secrets,JSON.stringify({ADMIN_LOGIN_EMAIL:process.env.ADMIN_LOGIN_EMAIL,ADMIN_PASSWORD_HASH:passwordHash,ADMIN_SESSION_SECRET:sessionSecret,...deliverySecrets}),{mode:0o600});files.push(secrets);
   let clientSecrets;
-  if(mailEnabled){clientSecrets=resolve(root,`.stage-client-email-${suffix}.json`);await writeFile(clientSecrets,JSON.stringify(emailSecrets),{mode:0o600});files.push(clientSecrets)}
+  if(mailEnabled){clientSecrets=resolve(root,`.stage-client-email-${suffix}.json`);await writeFile(clientSecrets,JSON.stringify(deliverySecrets),{mode:0o600});files.push(clientSecrets)}
   run('npx',['wrangler','d1','execute','pangramon-next-stage','--remote','--file=./schema.sql','--yes','--config',configs.admin]);
   run('npx',['wrangler','deploy','--config',configs.admin,'--secrets-file',secrets]);
   run('npx',['wrangler','deploy','--config',configs.client,...(clientSecrets?['--secrets-file',clientSecrets]:[])]);

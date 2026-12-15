@@ -54,12 +54,28 @@ const roleFor=(email,env)=>{
   }catch{return null}
 };
 const sameOrigin=request=>{const origin=request.headers.get('origin');return origin===new URL(request.url).origin};
-const emailReady=env=>!!(env.EMAIL&&env.EMAIL_FROM&&env.EMAIL_TO&&env.EMAIL_BCC&&env.EMAIL_ADMIN_URL);
+const gmailReady=env=>!!(env.GMAIL_CLIENT_ID&&env.GMAIL_CLIENT_SECRET&&env.GMAIL_REFRESH_TOKEN);
+const emailReady=env=>!!(env.EMAIL_FROM&&env.EMAIL_TO&&env.EMAIL_BCC&&env.EMAIL_ADMIN_URL&&(env.EMAIL||gmailReady(env)));
 const intakeMail=(env,id,type)=>({
   to:env.EMAIL_TO,bcc:env.EMAIL_BCC,from:env.EMAIL_FROM,
   subject:`[PANGRAMON 개발] ${type} 신청 접수`,
   text:`개발 환경에 새 ${type} 신청이 접수되었습니다.\n\n접수번호: ${id}\n신청 유형: ${type}\n\n관리자 화면: ${env.EMAIL_ADMIN_URL}\n로그인 후 신청 관리에서 접수번호로 검색해 주세요.\n\n이 메일은 개발 환경의 가상 신청 알림입니다. 실제 보호자 정보는 관리자 화면에서만 확인해 주세요.`
 });
+const base64=value=>btoa(String.fromCharCode(...new TextEncoder().encode(value)));
+async function deliverMail(env,message){
+  if(!gmailReady(env))return env.EMAIL.send(message);
+  const tokenResponse=await fetch('https://oauth2.googleapis.com/token',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:env.GMAIL_CLIENT_ID,client_secret:env.GMAIL_CLIENT_SECRET,refresh_token:env.GMAIL_REFRESH_TOKEN,grant_type:'refresh_token'})});
+  if(!tokenResponse.ok)throw Object.assign(Error('Gmail 인증 실패'),{code:'GMAIL_AUTH_'+tokenResponse.status});
+  const {access_token:accessToken}=await tokenResponse.json();
+  if(typeof accessToken!=='string'||!accessToken)throw Object.assign(Error('Gmail 인증 응답 오류'),{code:'GMAIL_AUTH_RESPONSE'});
+  const subject='=?UTF-8?B?'+base64(message.subject)+'?=';
+  const encodedBody=base64(message.text).match(/.{1,76}/g).join('\r\n');
+  const mime=`From: ${message.from}\r\nTo: ${message.to}\r\nBcc: ${message.bcc}\r\nSubject: ${subject}\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n${encodedBody}`;
+  const raw=base64(mime).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  const response=await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send',{method:'POST',headers:{authorization:`Bearer ${accessToken}`,'content-type':'application/json'},body:JSON.stringify({raw})});
+  if(!response.ok)throw Object.assign(Error('Gmail 발송 실패'),{code:'GMAIL_SEND_'+response.status});
+  return response.json();
+}
 async function audit(db,actor,action,target,before,after){await db.prepare('INSERT INTO audit_log(actor,action,target,before_json,after_json) VALUES(?,?,?,?,?)').bind(actor,action,target,JSON.stringify(before),JSON.stringify(after)).run()}
 async function sendIntakeNotice(env,id,type){
   if(!emailReady(env))return;
@@ -67,7 +83,7 @@ async function sendIntakeNotice(env,id,type){
   const claimed=await db.prepare("UPDATE notification_jobs SET status='발송중',attempts=attempts+1 WHERE application_id=? AND status='대기'").bind(id).run();
   if(claimed.meta.changes!==1)return;
   try{
-    await env.EMAIL.send(intakeMail(env,id,type));
+    await deliverMail(env,intakeMail(env,id,type));
     await db.prepare("UPDATE notification_jobs SET status='성공' WHERE application_id=? AND status='발송중'").bind(id).run();
   }catch(error){
     await db.prepare("UPDATE notification_jobs SET status='실패',error=? WHERE application_id=? AND status='발송중'").bind(String(error?.code||'SEND_FAILED').slice(0,80),id).run();
@@ -226,7 +242,7 @@ export default {async fetch(request,env,ctx){
       const result=await db.prepare(`UPDATE notification_jobs SET status='발송중',attempts=attempts+1,error=NULL WHERE id=? AND status=? AND attempts=?`).bind(jobId,job.status,job.attempts).run();
       if(result.meta.changes!==1)return bad('다른 관리자가 먼저 처리했습니다.',409);
       await audit(db,actor,action==='send'?'대기 알림 발송':'알림 재시도',job.application_id,{status:job.status,attempts:job.attempts},{status:'발송중',attempts:job.attempts+1});
-      ctx.waitUntil((async()=>{try{await env.EMAIL.send(intakeMail(env,job.application_id,job.type));await db.prepare("UPDATE notification_jobs SET status='성공' WHERE id=? AND status='발송중'").bind(jobId).run()}catch(error){await db.prepare("UPDATE notification_jobs SET status='실패',error=? WHERE id=? AND status='발송중'").bind(String(error?.code||'SEND_FAILED').slice(0,80),jobId).run()}})());
+      ctx.waitUntil((async()=>{try{await deliverMail(env,intakeMail(env,job.application_id,job.type));await db.prepare("UPDATE notification_jobs SET status='성공' WHERE id=? AND status='발송중'").bind(jobId).run()}catch(error){await db.prepare("UPDATE notification_jobs SET status='실패',error=? WHERE id=? AND status='발송중'").bind(String(error?.code||'SEND_FAILED').slice(0,80),jobId).run()}})());
       return json({ok:true,status:'발송중'},202);
     }
     if(path.startsWith('/api/admin/applications/')&&request.method==='GET'){
