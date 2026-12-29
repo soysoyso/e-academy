@@ -1,0 +1,53 @@
+name: Verify Production Pages Access
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/verify-production-pages-access.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: github.repository == 'soysoyso/e-academy' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify deployment switch
+        env:
+          DEPLOY_ENABLED: ${{ vars.PROD_PAGES_DEPLOY_ENABLED }}
+        run: |
+          test "$DEPLOY_ENABLED" = true || { echo "::error::PROD_PAGES_DEPLOY_ENABLED must be true"; exit 1; }
+          echo "Production deployment switch enabled."
+      - name: Verify Cloudflare authentication and project (read only)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.PROD_PAGES_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: '647c16c8abe3e426cd9b58dd89d965e6'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing PROD_PAGES_CLOUDFLARE_API_TOKEN"; exit 1; }
+          result="$(mktemp)"
+          trap 'rm -f "$result"' EXIT
+          http_status="$(curl -sS --max-time 30 -o "$result" -w '%{http_code}' \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/pangramon-academy")"
+          echo "Cloudflare project API HTTP status: $http_status"
+          test "$http_status" = 200 || { echo "::error::Cloudflare authorization or project access failed"; exit 1; }
+          jq -e '.success == true and .result.name == "pangramon-academy" and .result.production_branch == "main" and (.result.domains | index("godlovesu.me") != null)' "$result" > /dev/null || { echo "::error::Project, production branch or domain did not match"; exit 1; }
+          echo "Cloudflare credentials and production target verified."
+      - name: Verify live HTTPS and intake CORS (no submissions)
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL --max-time 30 https://godlovesu.me/ > /dev/null
+          curl -fsS --max-time 30 -D /tmp/intake-headers -o /dev/null -X OPTIONS \
+            -H 'Origin: https://godlovesu.me' \
+            -H 'Access-Control-Request-Method: POST' \
+            -H 'Access-Control-Request-Headers: content-type' \
+            'https://godlovesu-intake.syk96548658.workers.dev/api/applications'
+          grep -Eiq '^access-control-allow-origin: https://godlovesu\.me[[:space:]]*$' /tmp/intake-headers
+          echo "Live website and intake CORS verified; no applications submitted and no deployment performed."
