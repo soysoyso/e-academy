@@ -18,6 +18,12 @@ if (enabled && typeof window !== 'undefined') {
 export function trackPageView(route, title) {
   if (!enabled) return;
   const pageLocation = `${location.origin}${location.pathname}${location.search}${route === 'U01' ? '' : `#${route}`}`;
+  // Enhanced Measurement already records the initial page load. Only virtual
+  // route changes need a manual page_view, otherwise the home view is doubled.
+  if (!lastPageLocation) {
+    lastPageLocation = pageLocation;
+    return;
+  }
   if (pageLocation === lastPageLocation) return;
 
   // On the first view, GA4 reads the browser's external referrer itself.
