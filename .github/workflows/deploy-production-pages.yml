@@ -1,0 +1,87 @@
+name: Production Pages CI/CD
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'public/**'
+      - 'index.html'
+      - 'package*.json'
+      - 'vite.config.*'
+      - '.github/workflows/deploy-production-pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pangramon-academy-production-pages
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    if: github.repository == 'soysoyso/e-academy' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Build production website
+        env:
+          VITE_INTAKE_API_URL: https://godlovesu-intake.syk96548658.workers.dev/api/applications
+          VITE_INTAKE_ENABLED: 'true'
+          VITE_OPERATOR_NAME: Godlovesu
+          VITE_RETENTION_PERIOD: 상담 종료 시
+          VITE_GA4_MEASUREMENT_ID: G-9M73Z9J4SY
+        run: |
+          npm run build
+          test -s dist/index.html
+          printf '{"commit":"%s"}\n' "$GITHUB_SHA" > dist/release.json
+          grep -RFq 'G-9M73Z9J4SY' dist
+          grep -RFq 'godlovesu-intake.syk96548658.workers.dev/api/applications' dist
+      - name: Verify existing production target
+        if: vars.PROD_PAGES_DEPLOY_ENABLED == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.PROD_PAGES_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: '647c16c8abe3e426cd9b58dd89d965e6'
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing PROD_PAGES_CLOUDFLARE_API_TOKEN"; exit 1; }
+          curl --fail --silent --show-error \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/pangramon-academy" \
+            | jq -e '.success == true and .result.name == "pangramon-academy" and .result.production_branch == "main" and (.result.domains | index("godlovesu.me") != null)' > /dev/null
+      - name: Deploy existing production Pages project
+        if: vars.PROD_PAGES_DEPLOY_ENABLED == 'true'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.PROD_PAGES_CLOUDFLARE_API_TOKEN }}
+          accountId: '647c16c8abe3e426cd9b58dd89d965e6'
+          command: pages deploy dist --project-name=pangramon-academy --branch=main
+      - name: Verify public release and intake CORS
+        if: vars.PROD_PAGES_DEPLOY_ENABLED == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://godlovesu.me/ > /dev/null
+          for attempt in {1..12}; do
+            if curl -fsSL "https://godlovesu.me/release.json?commit=$GITHUB_SHA" | jq -e --arg sha "$GITHUB_SHA" '.commit == $sha' > /dev/null; then
+              break
+            fi
+            if [ "$attempt" = 12 ]; then echo "::error::Live release could not be verified"; exit 1; fi
+            sleep 10
+          done
+          curl -fsS -D /tmp/intake-headers -o /dev/null -X OPTIONS \
+            -H 'Origin: https://godlovesu.me' \
+            -H 'Access-Control-Request-Method: POST' \
+            -H 'Access-Control-Request-Headers: content-type' \
+            'https://godlovesu-intake.syk96548658.workers.dev/api/applications'
+          grep -Eiq '^access-control-allow-origin: https://godlovesu\.me[[:space:]]*$' /tmp/intake-headers
+          echo "Production release verified: $GITHUB_SHA"
+      - name: Deployment disabled (build only)
+        if: vars.PROD_PAGES_DEPLOY_ENABLED != 'true'
+        run: echo 'Build verified; production deployment disabled until setup is complete.'
