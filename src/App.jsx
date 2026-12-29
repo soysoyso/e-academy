@@ -4,6 +4,7 @@ import {BookingGuide,V2Page} from './V2Content';
 import {applicationError,canTransition,isFutureSlot,remainingSeats,visibleNews} from './domain';
 import {courses,gradeOptions,defaultCourseForGrade} from './curriculum';
 import {intake,createApplication} from './intake';
+import {trackApplication,trackPageView} from './analytics';
 
 const seed=[
  {id:'LU-2601',type:'상담',name:'김지민',phone:'010-0000-1001',grade:'3학년',slot:'',status:'신규',created:'2026-11-22 09:20',note:'영어 읽기에 관심이 있어요.',history:[]},
@@ -24,6 +25,7 @@ export function App(){
  useEffect(()=>{const f=()=>{setRoute(/^U(0[1-9]|1[0-7])$/.test(location.hash.slice(1))?location.hash.slice(1):'U01');setMobileMenu(false);window.scrollTo(0,0)};window.addEventListener('hashchange',f);return()=>window.removeEventListener('hashchange',f)},[]);
  const go=id=>{if(!/^U(0[1-9]|1[0-7])$/.test(id))id='U01';location.hash=id;if(route===id)window.scrollTo(0,0)};
  const screen=screens.find(s=>s.id===route)||screens[0],admin=/^A\d{2}$/.test(route);
+ useEffect(()=>{trackPageView(route,screen.title)},[route,screen.title]);
  const slot=id=>Object.values(slots).flat().find(x=>x.id===id);
  const remaining=id=>remainingSeats(id,slots,requests);
  const btn=(label,id,secondary=false)=><button className={secondary?'button outline':'button'} onClick={()=>go(id)}>{label}</button>;
@@ -38,6 +40,7 @@ export function App(){
   setError('');setSubmitting(true);
   try{
    const id=await createApplication({type,name:form.name,phone:form.phone,grade:form.grade,slot:type==='상담'?'':slot(form.slot)?.label||'',note:form.note,consent:form.consent,marketing:form.marketing,website:''});
+   trackApplication(type);
    setReceipt({id,type,grade:form.grade});setForm(fresh);go('U14');
   }catch(err){setError(err.name==='AbortError'?'응답 시간이 초과되었습니다. 접수 여부를 확인하려면 학원에 문의해 주세요.':err.message||'접수를 확인하지 못했습니다. 학원에 문의해 주세요.')}
   finally{setSubmitting(false)}
